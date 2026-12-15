@@ -1,0 +1,147 @@
+{
+ "grass_ground": {
+  "name": "Grass Ground",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/grass_ground",
+  "group": "ground"
+ },
+ "farm_soil": {
+  "name": "Farm Soil",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/farm_soil",
+  "group": "ground"
+ },
+ "forest_leaves_02": {
+  "name": "Forest Leaves 02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/forest_leaves_02",
+  "group": "ground"
+ },
+ "aerial_rocks_02": {
+  "name": "Aerial Rocks 02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/aerial_rocks_02",
+  "group": "ground"
+ },
+ "sand_01": {
+  "name": "Sand 01",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/sand_01",
+  "group": "ground"
+ },
+ "muddy_tracks": {
+  "name": "Muddy Tracks",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/muddy_tracks",
+  "group": "ground"
+ },
+ "aerial_grass_rock": {
+  "name": "Aerial Grass Rock",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/aerial_grass_rock",
+  "group": "aerial"
+ },
+ "aerial_ground_rock": {
+  "name": "Aerial Ground Rock",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/aerial_ground_rock",
+  "group": "aerial"
+ },
+ "dirt_aerial_03": {
+  "name": "Dirt Aerial 03",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/dirt_aerial_03",
+  "group": "aerial"
+ },
+ "aerial_beach_02": {
+  "name": "Aerial Beach 02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/aerial_beach_02",
+  "group": "aerial"
+ },
+ "aerial_rocks_04": {
+  "name": "Aerial Rocks 04",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/aerial_rocks_04",
+  "group": "aerial"
+ },
+ "kloofendal_48d_partly_cloudy_puresky": {
+  "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+  "authors": [
+   "Greg Zaal",
+   "Jarod Guest"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+  "group": "hdri"
+ },
+ "castle_wall_varriation": {
+  "name": "Castle Wall Variation",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/castle_wall_varriation",
+  "group": "wall"
+ },
+ "large_sandstone_blocks": {
+  "name": "Large Sandstone Blocks",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/large_sandstone_blocks",
+  "group": "wall"
+ },
+ "castle_brick_02_red": {
+  "name": "Castle Brick 02 Red",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/castle_brick_02_red",
+  "group": "wall"
+ },
+ "medieval_blocks_02": {
+  "name": "Medieval Blocks 02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/medieval_blocks_02",
+  "group": "wall"
+ }
+}
