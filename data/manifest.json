@@ -1,0 +1,231 @@
+{
+ "heights": {
+  "kind": "gzip",
+  "bytes": 22920635
+ },
+ "normals": {
+  "kind": "image",
+  "bytes": 5124802
+ },
+ "aux": {
+  "kind": "image",
+  "bytes": 3116145
+ },
+ "reliefMeta": {
+  "W": 4096,
+  "H": 2870
+ },
+ "sat-0": {
+  "kind": "image",
+  "bytes": 2723300
+ },
+ "sat-2-0-0": {
+  "kind": "image",
+  "bytes": 404404
+ },
+ "sat-2-0-1": {
+  "kind": "image",
+  "bytes": 1212544
+ },
+ "sat-2-0-2": {
+  "kind": "image",
+  "bytes": 3237472
+ },
+ "sat-2-0-3": {
+  "kind": "image",
+  "bytes": 3252416
+ },
+ "sat-2-1-0": {
+  "kind": "image",
+  "bytes": 198096
+ },
+ "sat-2-1-1": {
+  "kind": "image",
+  "bytes": 2665020
+ },
+ "sat-2-1-2": {
+  "kind": "image",
+  "bytes": 3337496
+ },
+ "sat-2-1-3": {
+  "kind": "image",
+  "bytes": 3019188
+ },
+ "sat-2-2-0": {
+  "kind": "image",
+  "bytes": 659440
+ },
+ "sat-2-2-1": {
+  "kind": "image",
+  "bytes": 2457488
+ },
+ "sat-2-2-2": {
+  "kind": "image",
+  "bytes": 2660888
+ },
+ "sat-2-2-3": {
+  "kind": "image",
+  "bytes": 2711900
+ },
+ "sat-2-3-0": {
+  "kind": "image",
+  "bytes": 1320452
+ },
+ "sat-2-3-1": {
+  "kind": "image",
+  "bytes": 1671276
+ },
+ "sat-2-3-2": {
+  "kind": "image",
+  "bytes": 1794280
+ },
+ "sat-2-3-3": {
+  "kind": "image",
+  "bytes": 1640560
+ },
+ "satMeta": {
+  "fullW": 16384,
+  "fullH": 11480,
+  "tile": [
+   4096,
+   2870
+  ],
+  "grid": 4
+ },
+ "audio-boje-tsarya": {
+  "kind": "audio",
+  "bytes": 3252560
+ },
+ "audio-borodin-steppes": {
+  "kind": "audio",
+  "bytes": 4481680
+ },
+ "audio-byzantine-soma": {
+  "kind": "audio",
+  "bytes": 1886547
+ },
+ "audio-chopin-heroic": {
+  "kind": "audio",
+  "bytes": 4481482
+ },
+ "audio-coriolan": {
+  "kind": "audio",
+  "bytes": 4481637
+ },
+ "audio-egmont": {
+  "kind": "audio",
+  "bytes": 4481619
+ },
+ "audio-eroica-funebre": {
+  "kind": "audio",
+  "bytes": 4481755
+ },
+ "audio-eroica": {
+  "kind": "audio",
+  "bytes": 4481727
+ },
+ "audio-galician-chant": {
+  "kind": "audio",
+  "bytes": 1268267
+ },
+ "audio-garibaldi": {
+  "kind": "audio",
+  "bytes": 3491978
+ },
+ "audio-handel-fireworks": {
+  "kind": "audio",
+  "bytes": 2650561
+ },
+ "audio-handel-menuet": {
+  "kind": "audio",
+  "bytes": 2275090
+ },
+ "audio-handel-rejoicing": {
+  "kind": "audio",
+  "bytes": 1955709
+ },
+ "audio-hohenfriedberger": {
+  "kind": "audio",
+  "bytes": 3394461
+ },
+ "audio-marseillaise": {
+  "kind": "audio",
+  "bytes": 3112613
+ },
+ "audio-mozart-figaro": {
+  "kind": "audio",
+  "bytes": 4500162
+ },
+ "audio-mozart-flute": {
+  "kind": "audio",
+  "bytes": 4481629
+ },
+ "audio-over-there": {
+  "kind": "audio",
+  "bytes": 3249143
+ },
+ "audio-overture-1812": {
+  "kind": "audio",
+  "bytes": 4290018
+ },
+ "audio-radetzky": {
+  "kind": "audio",
+  "bytes": 2247085
+ },
+ "audio-rakoczi": {
+  "kind": "audio",
+  "bytes": 3003380
+ },
+ "audio-rimsky-easter": {
+  "kind": "audio",
+  "bytes": 4481702
+ },
+ "audio-rule-britannia": {
+  "kind": "audio",
+  "bytes": 3016555
+ },
+ "audio-seikilos": {
+  "kind": "audio",
+  "bytes": 925637
+ },
+ "audio-tipperary": {
+  "kind": "audio",
+  "bytes": 3417662
+ },
+ "audio-turkish-medley": {
+  "kind": "audio",
+  "bytes": 3324243
+ },
+ "audio-vltava": {
+  "kind": "audio",
+  "bytes": 4481675
+ },
+ "audio-wacht-am-rhein": {
+  "kind": "audio",
+  "bytes": 3566879
+ },
+ "audio-lyria-byzantine": {
+  "kind": "audio",
+  "bytes": 2790288
+ },
+ "audio-lyria-estampie": {
+  "kind": "audio",
+  "bytes": 2691279
+ },
+ "audio-lyria-maqam": {
+  "kind": "audio",
+  "bytes": 2697996
+ },
+ "audio-lyria-norse": {
+  "kind": "audio",
+  "bytes": 2760268
+ },
+ "audio-lyria-renaissance": {
+  "kind": "audio",
+  "bytes": 2784466
+ },
+ "audio-lyria-steppe": {
+  "kind": "audio",
+  "bytes": 2735181
+ }
+}
