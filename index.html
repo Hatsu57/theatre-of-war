@@ -11,9 +11,24 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230B0F17'/><path d='M16 4 L19 13 L28 16 L19 19 L16 28 L13 19 L4 16 L13 13 Z' fill='%23D4AF37'/></svg>" />
     <title>Theatre of War — European Battles 100–1945</title>
     <meta name="claude:search" content="Interactive 3D atlas of battles in Europe, North Africa and the Middle East from 100 AD to 1945: 349 full dossiers with forces, casualties and analysis, plus over 6,000 catalogued land, naval and siege battles from Wikidata. Relief map with historical borders for every era, timeline scrubbing, filters, ground views and 20 animated tactical-replay dioramas, like a military history atlas or strategy-game map.">
-    <script type="module" crossorigin src="app/app.js"></script>
-    <link rel="stylesheet" crossorigin href="app/app.css">
-  </head>
+    <script>
+      // Always run the newest version: ask the server which build is current (never from cache) and load that.
+      (function () {
+        var go = function (v) {
+          var q = v ? '?v=' + encodeURIComponent(v) : '';
+          var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'app/app.css' + q; document.head.appendChild(l);
+          var s = document.createElement('script'); s.type = 'module'; s.src = 'app/app.js' + q; document.head.appendChild(s);
+        };
+        var done = false, once = function (v) { if (!done) { done = true; go(v); } };
+        setTimeout(function () { once(String(Date.now())); }, 4000);
+        try {
+          fetch('app/version.txt?t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.text() : String(Date.now()); })
+            .then(function (v) { once(v.trim()); }, function () { once(String(Date.now())); });
+        } catch (e) { once(String(Date.now())); }
+      })();
+    </script>
+      </head>
   <body style="margin:0;background:#0B0F17">
     <div id="root">
       <style>
