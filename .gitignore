@@ -1,0 +1,4 @@
+tools/music/.ace/
+tools/music/out/
+tools/blender/.blender/
+__pycache__/

@@ -5,16 +5,31 @@
 | **MakeHuman (MPFB2)** in **Blender** | CC0 (models), GPL (code) | In use: every soldier's body and face comes from it. The scripts run in Blender without a window. |
 | **Kokoro-82M** (text to speech) | Apache-2.0 | In use: the commentator's recorded voice. |
 | **Claude Code Game Studios** | MIT | Added in `.claude/agents/`: 49 specialist agents. Its automatic hooks and permission settings were left out on purpose. |
+| **Blender 4.2.3** | GPL | In use: soldiers, horses and houses. The scripts are in [tools/blender](tools/blender) and can run on GitHub (see below). |
 | **MCP for Blender** (Blender MCP) | GPL-3.0 | Added in `.mcp.json`, telemetry off. Works on a computer where Blender is open. |
 | **Unreal Engine** plugin | see its plugin page | Works on a computer where the Unreal Editor is open. Unreal itself cannot run inside a web page. |
 | **NVIDIA Audio2Face-3D** | see its repository | Not used by the website: needs an NVIDIA graphics card and its own server. |
-| **ACE-Step 1.5** (music) | MIT | Not used by the website yet: made for a graphics card. |
+| **ACE-Step 1.5** (music) | MIT | Works, with or without a graphics card. The scripts are in [tools/music](tools/music) and can run on GitHub (see below). |
+
+## Run them on GitHub, with nothing to install
+
+1. Open the [Actions page](https://github.com/Hatsu57/theatre-of-war/actions) of this repository.
+2. Choose **Make music (ACE-Step)** or **Build in Blender** on the left.
+3. Press **Run workflow**, fill in the boxes and press the green button.
+4. When the run has a green tick, open it and download the result under **Artifacts**.
+
+- **Make music (ACE-Step)**: describe the music, its length, speed and key. The result is a `.flac` and an `.mp3`.
+- **Build in Blender**: `watchtower` is an example (3D model, Blender file and picture); `soldiers and horses` rebuilds the website's figures.
+
+They run only when somebody with access to this repository presses the button, and change nothing in it.
 
 ## Blender MCP on your own computer
 
-1. Install Blender and [uv](https://docs.astral.sh/uv/).
-2. Download `addon.py` from https://github.com/ahujasid/blender-mcp and install it in Blender under Edit > Preferences > Add-ons.
-3. In Blender's side panel (N key), open the MCP tab and connect.
+With it, Claude builds and changes things in the Blender window you have open.
+
+1. Install [Blender](https://www.blender.org/download/) and [uv](https://docs.astral.sh/uv/).
+2. Run `uvx mcp-for-blender==2.7.0 install-addon` (the project is on GitHub: [ahujasid/mcp-for-blender](https://github.com/ahujasid/mcp-for-blender)).
+3. In Blender, open Edit > Preferences > Add-ons and switch on **MCP for Blender**. Leave its telemetry off if you do not want to share usage data.
 4. Open this repository in Claude Code on that computer and approve the `blender` server when asked.
 
 ## ACE-Step 1.5 (music) on your own computer
@@ -24,3 +39,5 @@ It runs on a graphics card with 6 GB of memory, using its smallest model and its
 1. Install [uv](https://docs.astral.sh/uv/) and [Git](https://git-scm.com/).
 2. Run `git clone https://github.com/ace-step/ACE-Step-1.5`, open that folder and run `uv sync`.
 3. Run `uv run acestep` and open the address it prints. The first start downloads the models.
+
+On Linux, `tools/music/run.sh` does the same without a window and without a graphics card (16 GB of memory).

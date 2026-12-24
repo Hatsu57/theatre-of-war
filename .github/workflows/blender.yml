@@ -1,0 +1,30 @@
+# A button for the Actions page: runs one of the Blender scripts of this repository on GitHub's computers.
+# It only runs when someone with access to this repository presses "Run workflow".
+name: Build in Blender
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 'What to build'
+        type: choice
+        required: true
+        default: 'watchtower'
+        options: ['watchtower', 'soldiers and horses']
+permissions:
+  contents: read
+jobs:
+  blender:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/blender }
+      - name: Libraries Blender needs
+        run: sudo apt-get update -q && sudo apt-get install -y -q libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1
+      - name: Build
+        env: { WHAT: '${{ inputs.what }}' }
+        run: |
+          out="$PWD/out"
+          if [ "$WHAT" = watchtower ]; then tools/blender/run.sh watchtower.py "$out"; else tools/blender/run.sh figures_pack.py fig "$out"; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: blender, path: out, if-no-files-found: error }

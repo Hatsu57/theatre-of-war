@@ -1,0 +1,27 @@
+# A button for the Actions page: describe a piece of music and ACE-Step 1.5 composes it on GitHub's computers.
+# It only runs when someone with access to this repository presses "Run workflow".
+name: Make music (ACE-Step)
+on:
+  workflow_dispatch:
+    inputs:
+      caption: { description: 'Describe the music (instruments, mood, period)', required: true, default: 'Solemn medieval lament, bowed vielle, hurdy-gurdy drone, low frame drum, instrumental' }
+      seconds: { description: 'Length in seconds (10 to 180)', required: true, default: '60' }
+      bpm: { description: 'Beats per minute', required: true, default: '70' }
+      key: { description: 'Key', required: true, default: 'D minor' }
+      seed: { description: 'Number for a different version of the same description', required: true, default: '1' }
+permissions:
+  contents: read
+jobs:
+  music:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/music }
+      - name: Get uv
+        run: pipx install uv
+      - name: Compose
+        env: { CAPTION: '${{ inputs.caption }}', SECONDS_: '${{ inputs.seconds }}', BPM: '${{ inputs.bpm }}', KEY: '${{ inputs.key }}', SEED: '${{ inputs.seed }}' }
+        run: tools/music/run.sh --name music --caption "$CAPTION" --seconds "$SECONDS_" --bpm "$BPM" --key "$KEY" --seed "$SEED"
+      - uses: actions/upload-artifact@v4
+        with: { name: music, path: tools/music/out, if-no-files-found: error }
