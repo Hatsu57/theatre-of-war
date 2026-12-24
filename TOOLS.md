@@ -9,7 +9,7 @@
 | **MCP for Blender** (Blender MCP) | GPL-3.0 | Added in `.mcp.json`, telemetry off. Works on a computer where Blender is open. |
 | **Unreal Engine** plugin | see its plugin page | Works on a computer where the Unreal Editor is open. Unreal itself cannot run inside a web page. |
 | **NVIDIA Audio2Face-3D** | see its repository | Not used by the website: needs an NVIDIA graphics card and its own server. |
-| **ACE-Step 1.5** (music) | MIT | Works, with or without a graphics card. The scripts are in [tools/music](tools/music) and can run on GitHub (see below). |
+| **ACE-Step 1.5** (music) | MIT | Works, with or without a graphics card. It composed six pieces that play on the website ([pieces.json](tools/music/pieces.json)). The scripts are in [tools/music](tools/music) and can run on GitHub (see below). |
 
 ## Run them on GitHub, with nothing to install
 

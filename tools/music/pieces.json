@@ -1,14 +1,105 @@
 [
-  {"name": "ace-legion", "title": "Legion on the March", "years": [100, 476], "seconds": 90, "bpm": 84, "key": "D minor", "time": "4", "seed": 11,
-   "caption": "Imagined ancient Roman military march, bronze horns and long natural trumpets calling, deep frame drums, lyre and double-reed pipes, austere, processional, acoustic, no modern instruments, instrumental"},
-  {"name": "ace-crusade", "title": "Road to Outremer", "years": [1070, 1290], "seconds": 90, "bpm": 76, "key": "D Dorian", "time": "3", "seed": 23,
-   "caption": "Twelfth century medieval music, bowed vielle melody over a hurdy-gurdy drone, oud and frame drum, small bells, solemn pilgrimage mood, modal, acoustic early music ensemble, instrumental"},
-  {"name": "ace-pike", "title": "Pike and Shot", "years": [1600, 1690], "seconds": 90, "bpm": 92, "key": "G minor", "time": "4", "seed": 37,
-   "caption": "Seventeenth century field music of the Thirty Years War, deep military side drums, sackbuts and cornetts, viola da gamba consort, grave German early baroque, dark and stately, period instruments, instrumental"},
-  {"name": "ace-highland", "title": "Moor and Heather", "years": [1640, 1760], "seconds": 90, "bpm": 72, "key": "A minor", "time": "4", "seed": 41,
-   "caption": "Slow Scottish highland lament, solo fiddle and wooden flute, low pipes drone, clarsach harp, soft bodhran, mournful, windswept, traditional acoustic, instrumental"},
-  {"name": "ace-trenches", "title": "The Silent Guns", "years": [1914, 1918], "seconds": 90, "bpm": 60, "key": "C minor", "time": "4", "seed": 53,
-   "caption": "Great War elegy, muted brass chorale, solo cello, quiet snare drum far away, string orchestra, early twentieth century English style, sorrowful and restrained, instrumental"},
-  {"name": "ace-ww2", "title": "Winter Front", "years": [1939, 1945], "seconds": 90, "bpm": 100, "key": "E minor", "time": "4", "seed": 67,
-   "caption": "Second World War symphonic score, relentless low string ostinato, timpani and field drum, heavy brass, tense and tragic, 1940s orchestral style, building intensity, instrumental"}
+ {
+  "name": "ace-legion",
+  "title": "Bronze horns, frame drums and lyre (an imagined Roman march; hardly any Roman music survives)",
+  "years": [
+   100,
+   476
+  ],
+  "seconds": 90,
+  "bpm": 84,
+  "key": "D minor",
+  "time": "4",
+  "seed": 11,
+  "caption": "Imagined ancient Roman military march, bronze horns and long natural trumpets calling, deep frame drums, lyre and double-reed pipes, austere, processional, acoustic, no modern instruments, instrumental",
+  "tags": [
+   "roman"
+  ]
+ },
+ {
+  "name": "ace-crusade",
+  "title": "Vielle, hurdy-gurdy, oud and frame drum (in the style of the age of the Crusades)",
+  "years": [
+   1095,
+   1291
+  ],
+  "seconds": 90,
+  "bpm": 76,
+  "key": "D Dorian",
+  "time": "3",
+  "seed": 23,
+  "caption": "Twelfth century medieval music, bowed vielle melody over a hurdy-gurdy drone, oud and frame drum, small bells, solemn pilgrimage mood, modal, acoustic early music ensemble, instrumental",
+  "tags": [
+   "crusade"
+  ]
+ },
+ {
+  "name": "ace-pike",
+  "title": "Field drums, sackbuts and viols (in the style of the Thirty Years' War)",
+  "years": [
+   1600,
+   1690
+  ],
+  "seconds": 90,
+  "bpm": 92,
+  "key": "G minor",
+  "time": "4",
+  "seed": 37,
+  "caption": "Seventeenth century field music of the Thirty Years War, deep military side drums, sackbuts and cornetts, viola da gamba consort, grave German early baroque, dark and stately, period instruments, instrumental",
+  "tags": [
+   "gunpowder",
+   "absolutism"
+  ]
+ },
+ {
+  "name": "ace-highland",
+  "title": "Slow air for fiddle, flute and low pipes (in the style of the Scottish Highlands)",
+  "years": [
+   1640,
+   1760
+  ],
+  "seconds": 90,
+  "bpm": 72,
+  "key": "A minor",
+  "time": "4",
+  "seed": 41,
+  "caption": "Slow Scottish highland lament, solo fiddle and wooden flute, low pipes drone, clarsach harp, soft bodhran, mournful, windswept, traditional acoustic, instrumental",
+  "tags": [
+   "celtic"
+  ]
+ },
+ {
+  "name": "ace-trenches",
+  "title": "Elegy for muted brass, cello and strings (for the First World War)",
+  "years": [
+   1914,
+   1918
+  ],
+  "seconds": 90,
+  "bpm": 60,
+  "key": "C minor",
+  "time": "4",
+  "seed": 53,
+  "caption": "Great War elegy, muted brass chorale, solo cello, quiet snare drum far away, string orchestra, early twentieth century English style, sorrowful and restrained, instrumental",
+  "tags": [
+   "ww1"
+  ]
+ },
+ {
+  "name": "ace-ww2",
+  "title": "Low strings, timpani and heavy brass (for the Second World War)",
+  "years": [
+   1939,
+   1945
+  ],
+  "seconds": 90,
+  "bpm": 100,
+  "key": "E minor",
+  "time": "4",
+  "seed": 67,
+  "caption": "Second World War symphonic score, relentless low string ostinato, timpani and field drum, heavy brass, tense and tragic, 1940s orchestral style, building intensity, instrumental",
+  "tags": [
+   "ww2"
+  ]
+ }
 ]
