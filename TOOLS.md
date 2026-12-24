@@ -5,7 +5,7 @@
 | **MakeHuman (MPFB2)** in **Blender** | CC0 (models), GPL (code) | In use: every soldier's body and face comes from it. The scripts run in Blender without a window. |
 | **Kokoro-82M** (text to speech) | Apache-2.0 | In use: the commentator's recorded voice. |
 | **Claude Code Game Studios** | MIT | Added in `.claude/agents/`: 49 specialist agents. Its automatic hooks and permission settings were left out on purpose. |
-| **Blender 4.2.3** | GPL | In use: soldiers, horses and houses. The scripts are in [tools/blender](tools/blender) and can run on GitHub (see below). |
+| **Blender 4.2.3** | GPL | In use: soldiers (with jointed hands, clothes and armour cut to the body), horses and houses. The scripts are in [tools/blender](tools/blender) and can run on GitHub (see below). |
 | **MCP for Blender** (Blender MCP) | GPL-3.0 | Added in `.mcp.json`, telemetry off. Works on a computer where Blender is open. |
 | **Unreal Engine** plugin | see its plugin page | Works on a computer where the Unreal Editor is open. Unreal itself cannot run inside a web page. |
 | **NVIDIA Audio2Face-3D** | see its repository | Not used by the website: needs an NVIDIA graphics card and its own server. |

@@ -50,6 +50,7 @@ PV = {'arm': [.118, .818, 0], 'el': [.13, .632, -.004], 'wr': [.135, .472, 0], '
 ax = lambda v, s: np.array([v[0] * s, v[1], v[2]])
 def rodr(a, t):
     a = a / np.linalg.norm(a); K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]]); return np.eye(3) + math.sin(t) * K + (1 - math.cos(t)) * K @ K
+OPEN, FJ = {}, {}  # the hand before it closes, and its finger joints: for the skeleton with fingers (figures_hands.py)
 for sd, s in (('l', 1), ('r', -1)):
     j = lambda n, k=0: J[f'{n}_{sd}'][k]
     acc([f'upperarm_{sd}'], seg(P, j('upperarm'), j('lowerarm'), ax([.112, .796, 0], s), ax(PV['el'], s)))
@@ -64,9 +65,9 @@ for sd, s in (('l', 1), ('r', -1)):
     F = np.stack([np.cross([0, -1, 0], [0, 0, 1]), [0, -1, 0], [0, 0, 1]], 1).astype(float); R = F @ np.linalg.inv(E)
     off = ax(PV['wr'], s) + np.array([s * 0.013, 0.013, 0.0])
     m = lambda p: (p - wr) @ R.T + off
-    acc([f'hand_{sd}'], m(P))
+    acc([f'hand_{sd}'], m(P)); OPEN[sd] = m(P); FJ[sd] = {}
     for fn, an in (('index', (72, 92, 50)), ('middle', (76, 94, 52)), ('ring', (80, 94, 52)), ('pinky', (84, 92, 50)), ('thumb', (48, 22, 30))):
-        q = m(P); jt = [m(j(f'{fn}_0{k}')[None])[0] for k in (1, 2, 3)] ; A = np.eye(3); B = np.zeros(3)
+        q = m(P); jt = [m(j(f'{fn}_0{k}')[None])[0] for k in (1, 2, 3)] ; FJ[sd][fn] = [*[x.tolist() for x in jt], m(j(f'{fn}_03', 1)[None])[0].tolist()]; A = np.eye(3); B = np.zeros(3)
         for k in range(3):
             c = A @ jt[k] + B; axis = np.array([0, 0, -1.0 * s])
             if fn == 'thumb':
@@ -76,7 +77,16 @@ for sd, s in (('l', 1), ('r', -1)):
             A = r @ A; B = r @ (B - c) + c
             acc([f'{fn}_0{k+1}_{sd}'], q @ A.T + B)
 T[T == 0] = 1; Q /= T[:, None]
-Q[:, 1] -= Q[isbody][:, 1].min()
+FN = ['index', 'middle', 'ring', 'pinky', 'thumb']
+FW = np.stack([W[f'{f}_0{k}_{sd}'] for sd in 'lr' for f in FN for k in (1, 2, 3)], 1)
+hw = np.stack([sum(W[b] for b in bones if b.endswith('_' + sd) and any(b.startswith(x) for x in ['hand'] + FN)) for sd in 'lr'], 1)
+Qo = Q.copy()
+low = Q[isbody][:, 1].min(); Q[:, 1] -= low
+for k, sd in enumerate('lr'):  # every hand point back where the open hand has it; the wrist blends as it did
+    f = FW[:, k * 15:k * 15 + 15].sum(1) / np.maximum(T, 1e-9); o = OPEN[sd] - [0, low, 0]; w = f > 1e-4
+    Qo[w] = Q[w] * 0 + o[w]
+    for fn in FN: FJ[sd][fn] = [[p[0], p[1] - low, p[2]] for p in FJ[sd][fn]]
+Qo[:, 1] -= np.where(FW.sum(1) / np.maximum(T, 1e-9) > 1e-4, 0, low)
 # bones of the game skeleton
 names = ['pelvis', 'chest', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR', 'handL', 'handR']
 grp = [['Root', 'pelvis', 'spine_01'], ['spine_02', 'spine_03', 'clavicle_l', 'clavicle_r'], ['head', 'neck_01']]
@@ -91,6 +101,7 @@ for p in h.data.polygons:
 eyes = []
 for sd in 'lr':
     e = Q[eyeV[sd]]; c = (e.max(0) + e.min(0)) / 2; eyes.append([*c, float((e.max(0) - e.min(0)).max() / 2)])
-np.savez(out + '/body.npz', P=Q, F=np.array(F), UV=np.array(UV), BW=BW, eyes=np.array(eyes), isbody=isbody)
+np.savez(out + '/body.npz', P=Q, F=np.array(F), UV=np.array(UV), BW=BW, eyes=np.array(eyes), isbody=isbody, Po=Qo, FW=FW / np.maximum(T, 1e-9)[:, None], hw=hw / np.maximum(T, 1e-9)[:, None])
+json.dump(FJ, open(out + '/fingers.json', 'w'))
 print('EYES', eyes, 'faces', len(F), 'H', H)
 q = Q[isbody]; print('crown', q[:, 1].max(), 'face z', q[q[:, 1] > .87][:, 2].max(), 'head x', np.abs(q[q[:, 1] > .9][:, 0]).max(), 'headz', q[q[:, 1] > .9][:, 2].min())

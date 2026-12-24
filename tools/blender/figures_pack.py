@@ -1,10 +1,11 @@
 # Turns the simulated garments, the body and the horse into game parts: three levels of detail each,
 # with shading normals and contact shadows (ambient occlusion) kept from the full-detail mesh.
-# Run: blender -b -P figures_pack.py -- <workdir> <public/data dir> <skin.png> <horse.png>
+# Run: blender -b -P figures_pack.py -- <workdir> <public/data dir> [hands | wear]
 import bpy, sys, numpy as np, math, json, base64, io, os
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import figlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import figlib, wearlib as L
 from mathutils import Vector, bvhtree, kdtree
 W, OUT = sys.argv[sys.argv.index('--') + 1:][:2]
+ONLY = [k for k in ('hands', 'wear') if k in sys.argv]  # rebuild only these and put them into the figures.js that is there
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 z = np.load(W + '/body.npz'); P, F, UV, BW, eyes = z['P'], z['F'], z['UV'], z['BW'], z['eyes']
 arm = BW[:, [3, 4, 5, 6, 11, 12]].sum(1); hand = BW[:, 11] + BW[:, 12]; leg = BW[:, 7:11].sum(1); head = BW[:, 2]
@@ -70,7 +71,15 @@ def calm(S, T, passes=3):
             if d > .3 or np.max(abs(q - sh[i])) > .6: new[i] = W13[i] * .35 + W13[nb[i]].mean(0) * .65
         W13 = new
     return top2(W13)
-def finish(name, V, N, T, U, sk, lods, blockers=(), VA=None):
+def lip(v, n, t, s, a, th=.0034):
+    """Gives an open edge of cloth or plate its thickness."""
+    e = np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); k = np.sort(e, 1); u, inv, c = np.unique(k, axis=0, return_inverse=True, return_counts=True); e = e[c[inv.reshape(-1)] == 1]
+    if not len(e): return v, n, t, s, a
+    out_ = np.zeros_like(v); d = v[e[:, 1]] - v[e[:, 0]]; o = np.cross(d, n[e[:, 0]] + n[e[:, 1]]); np.add.at(out_, e[:, 0], o); np.add.at(out_, e[:, 1], o)
+    ids = np.unique(e); m = np.full(len(v), -1); m[ids] = np.arange(len(ids)); q = out_[ids]; q /= np.linalg.norm(q, axis=1)[:, None] + 1e-12; b = len(v); g = len(ids); mix = n[ids] * .6 + q; mix /= np.linalg.norm(mix, axis=1)[:, None]
+    A_, B_ = m[e[:, 0]], m[e[:, 1]]; f = np.vstack([np.stack([b + B_, b + A_, b + g + A_], 1), np.stack([b + B_, b + g + A_, b + g + B_], 1)])
+    return np.vstack([v, v[ids], v[ids] - n[ids] * th]), np.vstack([n, mix, q]), np.vstack([t, f]), np.vstack([s, s[ids], s[ids]]), np.concatenate([a, a[ids], a[ids] * .7])
+def finish(name, V, N, T, U, sk, lods, blockers=(), VA=None, edge=0):
     # contact shadow against the part itself and what lies next to it, with the arms held away
     RV, RN = (V, N) if VA is None else (VA, arr(mk(VA, T))[1]); Vs, Ts = [RV], [T]; n = len(V)
     for bv, bt in blockers: Ts.append(bt + n); Vs.append(bv); n += len(bv)
@@ -107,6 +116,7 @@ def finish(name, V, N, T, U, sk, lods, blockers=(), VA=None):
                     idx[a, b] = key[k]
             v, N2, A2, S2, t, u = v[src], N2[src], A2[src], S2[src], idx, np.array(uu)
         if VA is not None: S2 = calm(S2, t)
+        if edge and len(res) < 2: v, N2, t, S2, A2 = lip(v, N2, t, S2, A2, edge)
         res.append((v, N2, t, u, S2, A2)); bpy.data.objects.remove(o)
     parts[name] = res; print('PART', name, [None if r is None else (len(r[0]), len(r[2])) for r in res], 'ao', ao.mean().round(2), flush=True)
 parts = {}
@@ -123,12 +133,99 @@ def weld_remesh(V, T, vox, it, f=.5):
     import bmesh
     o = mk(V, T); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
     m = o.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = vox; ev(o); m = o.modifiers.new('s', 'SMOOTH'); m.iterations = it; m.factor = f; ev(o); return arr(o)[:3]
-tun, coat = load('tunic'), load('coat'); skirt, skl, sks = load('skirt'), load('skirtlong'), load('skirtshort')
+def write(parts, meta, old=None):
+    """Writes figures.js; old: (parts, bytes) already packed, carried over unless built anew."""
+    buf = bytearray(); done = {}
+    def put(a):
+        while len(buf) % 4: buf.append(0)
+        o = len(buf); buf.extend(a.tobytes()); return o
+    for n_, ls in (old[0] if old else {}).items():
+        if n_ in parts: continue
+        done[n_] = [None if e is None else {**e, **{k: put(np.frombuffer(old[1], 'u1', (e['n'] * z_ if k != 'i' else e['t'] * 2), e[k])) for k, z_ in (('p', 6), ('q', 4), ('w', 3), ('i', 0), ('u', 4)) if k in e}} for e in ls]
+    for n_, ls in parts.items():
+        done[n_] = []
+        for r in ls:
+            if r is None: done[n_].append(None); continue
+            v, n, t, u, s, a = r; lo = v.min(0); sp = float((v.max(0) - lo).max())
+            e = {'n': len(v), 't': len(t) * 3, 'o': lo.round(6).tolist(), 's': sp, 'p': put(np.round((v - lo) / sp * 65535).astype('<u2')), 'q': put(np.hstack([np.round(np.clip(n, -1, 1) * 127), np.round(a * 127)[:, None]]).astype('i1')),
+                 'w': put(np.stack([s[:, 0], s[:, 1], np.round(np.clip(s[:, 2], 0, 1) * 255)], 1).astype('u1')), 'i': put(t.reshape(-1).astype('<u2'))}
+            if u is not None: e['u'] = put(np.round(np.clip(u, 0, 1) * 65535).astype('<u2'))
+            done[n_].append(e)
+    os.makedirs(OUT + '/models', exist_ok=True); meta['parts'] = done; meta['bin'] = base64.b64encode(bytes(buf)).decode()
+    open(OUT + '/models/figures.js', 'w').write('(window.__TWA=window.__TWA||{})["models/figures"]=' + json.dumps(meta, separators=(',', ':')) + ';')
+    print('BYTES', len(buf))
+# The hands are modelled open and bent by fifteen finger bones each (codes 32 up: left index, middle, ring, little
+# finger and thumb, three joints of each; then the right hand). grips.py solved how they close.
+FW, Po = z['FW'], z['Po']
+def hands():
+    k = np.array([all(hand[i] > .5 or (arm[i] > .5 and P[i, 1] < .53) for i in t) for t in bodyT]); T = bodyT[k]; U = bodyUV[k]; ids, inv = np.unique(T, return_inverse=True); T = inv.reshape(T.shape); V = Po[ids]
+    W43 = np.zeros((len(ids), 62)); W43[:, :13] = BW[ids] * (1 - FW[ids].sum(1))[:, None]; W43[:, 32:] = FW[ids]
+    # a point keeps the two bones that matter most
+    finish('hands', V, arr(mk(V, T))[1], T, U, top2(W43), (3400, 1000, 130))
+def sections():
+    # clothing cross-sections for belts and straps
+    tn, sk_ = np.load(f'{W}/w_tunic.npz')['P'], np.load(f'{W}/skirt.npz')['P']; tor = []
+    for y in (.495, .53, .565, .6, .645, .695, .745, .785, .815, .835, .85):
+        q = np.vstack([tn, sk_]) if y < .6 else tn; q = q[(abs(q[:, 1] - y) < .008) & (abs(q[:, 0]) < .112)]
+        if len(q) > 5: c = (q[:, 2].max() + q[:, 2].min()) / 2; m = q[abs(q[:, 2] - c) < max(.02, .35 * (q[:, 2].max() - q[:, 2].min()))]; tor.append([y, round(float(np.quantile(abs(m[:, 0]), .9)), 4), round(float((q[:, 2].max() - q[:, 2].min()) / 2), 4), round(float(c), 4)])
+    return tor
+# --- the wardrobe (figures_wear.py, figures_hats.py) ---
+def wear():
+    def get(n): a = np.load(f'{W}/w_{n}.npz'); V, A, T = a['P'], a['A'], a['F']; return V, arr(mk(A, T))[1], T, A, a['W']
+    def dress(name, src, f, lods, bl=(), edge=.0034):
+        V, N, T, A, Wt = get(src)
+        if f: V, T, (N, A, Wt) = clipf(V, T, (N, A, Wt), f(V, A))
+        N = arr(mk(V, T))[1]; finish(name, V, N, T, None, top2(Wt), lods, bl, A, edge)
+    sk = [(a['P'], a['F'][:, :3]) for a in (np.load(f'{W}/{n}.npz') for n in ('skirt', 'w_coatskirt'))]; arm_ = lambda A: L.seam(A) > .01
+    dress('tunicA', 'tunic', lambda V, A: np.where(arm_(A), V[:, 1] - .70, .05), (4200, 860, 110), sk[:1])
+    dress('tunicB', 'tunic', lambda V, A: np.where(arm_(A), .706 - V[:, 1], -.02), (2000, 360, 52))
+    dress('coat', 'coat', None, (5600, 1000, 140), sk[:1]); dress('dolama', 'dolama', None, (5600, 1000, 140), sk[1:]); dress('jack', 'jack', None, (6400, 1100, 140), sk[:1]); dress('mail', 'mail', None, (3800, 760, 110), sk[:1])
+    dress('cuffs', 'coat', lambda V, A: np.where(arm_(A), .537 - V[:, 1], -.02), (800, 160, 0)); dress('surcoat', 'surcoat', None, (3000, 600, 80), sk[:1])
+    dress('cuirass', 'cuirass', None, (2600, 560, 84), (), .0042); dress('brig', 'brig', None, (2600, 560, 84), (), .0042)
+    for n, q in (('coatskirt', (3600, 680, 90)), ('coattuck', (3600, 680, 90))):  # with its lining
+        V, N, T, _, _ = get(n); m = len(V); finish(n, np.vstack([V, V - N * .0036]), np.vstack([N, -N]), np.vstack([T, T[:, ::-1] + m]), None, skin_skirt, q, [bodyA])
+    dress('sash', 'sash', None, (2400, 460, 64), (), 0)
+    for n, q in (('bork', (2600, 460, 72)), ('sarik', (2600, 440, 60)), ('sarikcap', (400, 90, 16)), ('kavuk', (3200, 520, 72)), ('kavukcap', (700, 140, 24)), ('migfer', (3600, 560, 72)), ('chichak', (2400, 420, 60)), ('aventail', (2000, 400, 56))): dress(n, n, None, q, (), .0025 if n in ('aventail',) else 0)
+    dress('platearms', 'platearms', None, (4400, 760, 84), (), .0036); dress('platelegs', 'platelegs', None, (4200, 720, 84), (), .0036)
+    footwear(); standing(); whiskers()
+def boot(name, y1, off, lods, slouch=0, point=.0):
+    """The foot closed into a last: a flat sole with its welt, the toe drawn to a point, leather creasing at the ankle."""
+    v, n, t, u, ids = sub(lambda i: leg[i] > .5 and P[i, 1] < y1 + .02, 0); v = v + n * np.interp(v[:, 1], [0, .05, y1], [.0050, .0060, off])[:, None]
+    vv, nn, tt = weld_remesh(v, t, .0040, 9); c = np.where(vv[:, 0] > 0, 1, -1) * abs(vv[vv[:, 1] < .04, 0]).mean(); k = sm(.055, .125, vv[:, 2]) * sm(.07, .03, vv[:, 1])
+    vv[:, 0] = c + (vv[:, 0] - c) * (1 - point * k); vv[:, 2] += point * .035 * k ** 2
+    h = np.stack([nn[:, 0], nn[:, 0] * 0, nn[:, 2]], 1); h /= np.linalg.norm(h, axis=1)[:, None] + 1e-6; vv += h * (.0024 * np.exp(-((vv[:, 1] - .005) / .005) ** 2))[:, None]; vv[:, 1] = np.where(vv[:, 1] < .0045, np.minimum(vv[:, 1], 0) * 0, vv[:, 1])
+    if slouch: vv += nn * (slouch * (np.sin(vv[:, 1] * 210 + 2.2 * np.sin(np.arctan2(vv[:, 0] - c, vv[:, 2]) * 1.0) + np.sin(vv[:, 0] * 90)) * .0016 * sm(.045, .07, vv[:, 1]) * sm(.155, .09, vv[:, 1])))[:, None]
+    vv, tt, _ = clipf(vv, tt, (), y1 - vv[:, 1]); o = mk(vv, tt); vv, nn, tt, _ = arr(o); finish(name, vv, nn, tt, None, skin_near, lods, [(x[0], x[2]) for x in (load('skirt'),)], None, .0034)
+def footwear():
+    boot('shoe', .062, .008, (1500, 240, 40), 0, .22); boot('ankleboot', .112, .009, (1900, 300, 44), .8, .22); boot('highboot', .255, .012, (2400, 380, 56), .9, .18)
+def standing():
+    """The standing collar, from the coat's own neckline to under the jaw."""
+    v, n, t, u, ids = sub(lambda i: .80 < P[i, 1] < .915 and arm[i] < .2, .0072); v, t, (n,) = clipf(v, t, (n,), np.minimum(np.minimum(v[:, 1] - (.853 - .42 * v[:, 2]), .883 - .36 * v[:, 2] - v[:, 1]), .056 - abs(v[:, 0])))
+    finish('collar', v, arr(mk(v, t))[1], t, None, skin_near, (900, 180, 24), (), None, .0032)
+def whiskers(th=.0085):
+    """The full beard: the jaw is subdivided and laid back on the true skin, cut cleanly along the beard's edge and combed downwards."""
+    def f(p):
+        x, y, zz = np.abs(p[:, 0]), p[:, 1], p[:, 2]; up = np.interp(x, [0, .009, .020, .027, .034, .041, .046], [.8860, .8868, .8945, .9000, .9050, .9160, .9330])
+        m = np.minimum.reduce([up - y, y - (.843 + .012 * sm(.055, .025, zz)), (zz - (.0245 - .35 * np.clip(y - .90, 0, .04))) * .9]); lip_ = np.hypot(x / .0175, (y - .8915) / .0052) - 1; return np.minimum(m, lip_ * .006)
+    v, n, t, u, ids = sub(lambda i: head[i] > .25 and .83 < P[i, 1] < .945 and P[i, 2] > .012 and arm[i] < .1)
+    o = mk(v, t); m = o.modifiers.new('s', 'SUBSURF'); m.levels = 3; ev(o); v, _, t, _ = arr(o); face = bvhtree.BVHTree.FromPolygons(P.tolist(), bodyT.tolist())
+    v = np.array([face.find_nearest(Vector(p))[0][:] for p in v]); o = mk(v, t); m = o.modifiers.new('s', 'SMOOTH'); m.iterations = 5; ev(o); n = arr(o)[1]
+    v, t, (n,) = clipf(v, t, (n,), f(v)); d = f(v); k = np.sqrt(np.clip(d / .0105, 0, 1)); a = np.arctan2(v[:, 0], v[:, 2] - .02)
+    locks = 1 + k * (.13 * np.sin(a * 34 + 1.8 * np.sin(v[:, 1] * 190 + a * 5)) + .09 * np.sin(a * 71 + 2.5 * np.sin(v[:, 1] * 130)))
+    long_ = np.exp(-((v[:, 1] - .862) / .012) ** 2) * sm(.035, .065, v[:, 2])  # fuller on the chin
+    v = v + (n * (k * locks * th * (1 + .5 * long_))[:, None]) + np.stack([v[:, 0] * 0, -k * long_ * .010, v[:, 0] * 0], 1) - n * .0008
+    finish('beard', v, arr(mk(v, t))[1], t, None, skin_near, (1800, 300, 30))
+if not ONLY or 'hands' in ONLY: hands()
+if not ONLY or 'wear' in ONLY: wear()
+if ONLY:
+    t_ = open(OUT + '/models/figures.js').read(); m_ = json.loads(t_[t_.index('=', t_.index(']')) + 1:].rstrip().rstrip(';')); meta = {k: v for k, v in m_.items() if k not in ('parts', 'bin')}
+    if 'wear' in ONLY: meta['torso'] = sections()
+    write(parts, meta, (m_['parts'], base64.b64decode(m_['bin']))); sys.exit(0)
+skirt, skl, sks = load('skirt'), load('skirtlong'), load('skirtshort')
 Bl = lambda *a: [(x[0], x[2]) for x in a]; body_ = (P, bodyT)
 # --- skin ---
 v, n, t, u, ids = sub(lambda i: head[i] > .02 and P[i, 1] > .815 and arm[i] < .3)
 finish('head', v, n, t, u, skin_near, (4200, 800, 110))
-v, n, t, u, ids = sub(lambda i: hand[i] > .5 or (arm[i] > .5 and P[i, 1] < .53)); finish('hands', v, n, t, u, skin_near, (2200, 360, 40))
 v, n, t, u, ids = sub(lambda i: arm[i] > .5 and hand[i] < .98 and P[i, 1] < .76); finish('arms', v, n, t, u, skin_near, (1000, 260, 48))
 v, n, t, u, ids = sub(lambda i: leg[i] > .5 and .05 < P[i, 1] < .50); finish('legs', v, n, t, u, skin_near, (1400, 320, 60), Bl(skirt))
 v, n, t, u, ids = sub(lambda i: leg[i] > .5 and P[i, 1] <= .07); finish('feet', v, n, t, u, skin_near, (1000, 160, 24))
@@ -142,11 +239,6 @@ def scalp(p):
     line = .975 if zz > .06 else np.interp(zz, [-.03, .0, .025, .045, .06], [.868, .882, .925, .94, .965])
     return float(sm(line - .004, line + .014, y)) if not (x > .044 and y < .95 and zz > -.002 and zz < .03) else 0.
 shell(scalp, .0065, (1300, 260, 40), 'hair')
-def jaw(p):
-    x, y, zz = abs(p[0]), p[1], p[2]; mouth = math.exp(-((x / .017) ** 2 + ((y - .892) / .0065) ** 2) ** 2)
-    up = np.interp(x, [0, .02, .03, .04], [.8845, .893, .905, .925]); a = sm(up + .004, up - .008, y) * sm(.022, .036, zz) * sm(.838, .856, y)
-    return float(max(0, a * (1 - mouth)))
-shell(jaw, .0085, (900, 180, 24), 'beard')
 def tache(x, y):
     """Signed distance to the moustache's edge (inside: positive) and its half height there: parted under the nose, tapering past the corners of the mouth."""
     x = np.abs(x); c = np.interp(x, [0, .006, .014, .020, .027], [.9012, .9018, .9004, .8984, .8962]); h = np.interp(x, [0, .003, .009, .016, .022, .0268], [.0022, .0038, .0043, .0036, .0021, .0002])
@@ -162,40 +254,10 @@ def moustache(th=.0040):
     finish('moustache', v, arr(mk(v, t))[1], t, None, skin_near, (900, 200, 40))
 moustache()
 # --- cloth ---
-ARMB = [3, 4, 5, 6, 11, 12]
-def garment(name, g, f, lods, bl):
-    V, N, T, A, Wt = g; Wt = Wt.copy()
-    # with the arms held out, whatever lies inside the armpit line belongs to the torso
-    tor_ = np.clip((.118 + (.76 - A[:, 1]) * .42 - abs(A[:, 0])) / .012, 0, 1) * np.clip((.765 - A[:, 1]) / .02, 0, 1); Wt[:, ARMB] *= (1 - tor_)[:, None]; Wt[:, 1] += tor_ * np.clip((A[:, 1] - .56) / .06, 0, 1); Wt[:, 0] += tor_ * np.clip((.62 - A[:, 1]) / .06, 0, 1)
-    V, T, (N, A, Wt) = clipf(V, T, (N, A, Wt), f(V, ar(Wt))) if f else (V, T, (N, A, Wt)); finish(name, V, N, T, None, top2(Wt), lods, bl, A)
-garment('tunicA', tun, lambda V, a: np.where(a > .5, V[:, 1] - .70, np.minimum(.04, V[:, 1] - .515)), (3400, 700, 100), Bl(skirt))
-garment('tunicB', tun, lambda V, a: np.where(a > .5, .706 - V[:, 1], -.02), (1700, 300, 48), ())
-garment('surcoat', tun, lambda V, a: np.where(V[:, 1] > .76, .128 - abs(V[:, 0]), np.minimum((.5 - a) * .1, V[:, 1] - .56)), (2200, 460, 70), ())
-garment('coat', coat, lambda V, a: np.where(a > .5, .04, V[:, 1] - .54), (4000, 820, 130), Bl(sks))
-garment('cuffs', coat, lambda V, a: np.where(a > .5, .537 - V[:, 1], -.02), (700, 140, 0), ())
 for nme, s_ in (('skirt', skirt), ('skirtlong', skl), ('skirtshort', sks)):
     finish(nme, *s_[:3], None, skin_skirt, {'skirt': (2200, 420, 64), 'skirtlong': (2800, 520, 72), 'skirtshort': (1100, 240, 40)}[nme], [bodyA])
 for nme, q in (('hose', (2000, 420, 64)), ('trousers', (3000, 560, 80)), ('salvar', (2800, 520, 76))): finish(nme, *load(nme)[:3], None, skin_leg, q, Bl(skirt))
 # --- footwear: the foot closed into a last, with a flat sole ---
-def boot(name, y1, off, lods, slouch=0):
-    v, n, t, u, ids = sub(lambda i: leg[i] > .5 and P[i, 1] < y1 + .02, 0); v = v + n * np.interp(v[:, 1], [0, .05, y1], [.0055, .006, off])[:, None]
-    vv, nn, tt = weld_remesh(v, t, .0042, 9); vv[:, 1] = np.where(vv[:, 1] < .012, np.maximum(vv[:, 1], 0) * .4, vv[:, 1]); 
-    if slouch: vv += nn * (np.sin(vv[:, 1] * 260 + np.sin(vv[:, 0] * 90) * 1.5) * .0016 * sm(.05, .09, vv[:, 1]))[:, None]
-    vv, tt, _ = clipf(vv, tt, (), y1 - vv[:, 1]); o = mk(vv, tt); vv, nn, tt, _ = arr(o); finish(name, vv, nn, tt, None, skin_near, lods, Bl(skirt))
-boot('shoe', .062, .008, (1100, 200, 40)); boot('ankleboot', .112, .009, (1500, 260, 44), 1); boot('highboot', .255, .013, (2000, 340, 56), 1)
-# --- standing collar round the neck ---
-v, n, t, u, ids = sub(lambda i: .81 < P[i, 1] < .90 and arm[i] < .2, .0085); v, t, (n,) = clipf(v, t, (n,), np.minimum(np.minimum(v[:, 1] - .836, .874 - .30 * v[:, 2] - v[:, 1]), .058 - abs(v[:, 0]))); finish('collar', v, n, t, None, skin_near, (700, 160, 24))
-# --- plate: the body enlarged, closed and beaten smooth, then cut into its pieces ---
-def whole(off, it, vox=.0062):
-    o = mk(PA + arr(mk(PA, bodyT))[1] * off, bodyT); m = o.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = vox; ev(o); m = o.modifiers.new('s', 'SMOOTH'); m.iterations = it; m.factor = .5; ev(o)
-    A, _, T, _ = arr(o); V, Wt = figlib.back(A, KD, BW); return V, arr(mk(V, T))[1], T, A, Wt
-sh = whole(.014, 26); noarm = lambda g: (*g[:4], g[4] * np.array([1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) + 1e-6)
-def shellpart(name, g, f, lods, torso=False):
-    V, N, T, A, Wt = g; V, T, (N, A, Wt) = clipf(V, T, (N, A, Wt), f(V, Wt)); Wt = noarm((V, N, T, A, Wt))[4] if torso else Wt; finish(name, V, N, T, None, top2(Wt), lods, (), A)
-shellpart('cuirass', sh, lambda V, w: np.minimum.reduce([V[:, 1] - .582, .826 - .25 * np.maximum(V[:, 2], 0) - V[:, 1], (.42 - ar(w)) * .1]), (2400, 480, 80), True)
-sh = whole(.0125, 9)
-shellpart('platearms', sh, lambda V, w: np.minimum(np.minimum((ar(w) - .5) * .1, V[:, 1] - .487), .3), (2600, 480, 72))
-shellpart('platelegs', sh, lambda V, w: np.minimum.reduce([(.5 - ar(w)) * .1, .515 - V[:, 1], V[:, 1] - .056]), (2800, 520, 80))
 # eyes
 ev_, en, et, eu, ec = [], [], [], [], []
 # --- horse ---
@@ -248,25 +310,7 @@ tV, tT, _ = raw[0]; tv = hmap(tV); finish('tail', tv, arr(mk(tv, tT))[1], tT, No
 he = np.vstack([hmap(raw[3][0]), hmap(raw[4][0])]); heT = np.vstack([raw[3][1], raw[4][1] + len(raw[3][0])]); finish('horseeyes', he, arr(mk(he, heT))[1], heT, None, lambda V: np.tile([15., 14., 0.], (len(V), 1)), (240, 60, 0))
 pv = lambda p: hmap(np.array([p], float))[0].round(3).tolist()
 piv = {'horse': pv((0, .8, 0)), 'neck': pv((0, 1.7, 3.0)), 'hhead': pv((0, 3.2, 6.3)), 'lfU': pv((.95, -.6, 1.5)), 'lfL': pv((.95, -2.55, 1.6)), 'lhU': pv((1.0, .6, -2.9)), 'lhL': pv((1.0, -2.35, -2.6)), 'tail': pv((0, 2.2, -4.6))}
-# --- clothing cross-sections for belts and straps ---
-tor = []
-for y in (.495, .53, .565, .6, .645, .695, .745, .785, .815, .835, .85):
-    q = np.vstack([tun[0], skirt[0]]) if y < .6 else tun[0]; q = q[(abs(q[:, 1] - y) < .008) & (abs(q[:, 0]) < .112)]
-    if len(q) > 5: c = (q[:, 2].max() + q[:, 2].min()) / 2; m = q[abs(q[:, 2] - c) < max(.02, .35 * (q[:, 2].max() - q[:, 2].min()))]; tor.append([y, round(float(np.quantile(abs(m[:, 0]), .9)), 4), round(float((q[:, 2].max() - q[:, 2].min()) / 2), 4), round(float(c), 4)])
 # --- write ---
-buf = bytearray(); meta = {'parts': {}, 'eyes': eyes.round(5).tolist(), 'piv': piv, 'torso': tor, 'back': [back_(-.15), back_(-.04), back_(.07)], 'bit': (poll + hdir * HL * .8).round(4).tolist()}
-def put(a):
-    while len(buf) % 4: buf.append(0)
-    o = len(buf); buf.extend(a.tobytes()); return o
-for n_, ls in parts.items():
-    meta['parts'][n_] = []
-    for r in ls:
-        if r is None: meta['parts'][n_].append(None); continue
-        v, n, t, u, s, a = r; lo = v.min(0); sp = float((v.max(0) - lo).max())
-        e = {'n': len(v), 't': len(t) * 3, 'o': lo.round(6).tolist(), 's': sp, 'p': put(np.round((v - lo) / sp * 65535).astype('<u2')), 'q': put(np.hstack([np.round(np.clip(n, -1, 1) * 127), np.round(a * 127)[:, None]]).astype('i1')),
-             'w': put(np.stack([s[:, 0], s[:, 1], np.round(np.clip(s[:, 2], 0, 1) * 255)], 1).astype('u1')), 'i': put(t.reshape(-1).astype('<u2'))}
-        if u is not None: e['u'] = put(np.round(np.clip(u, 0, 1) * 65535).astype('<u2'))
-        meta['parts'][n_].append(e)
-os.makedirs(OUT + '/models', exist_ok=True); meta['bin'] = base64.b64encode(bytes(buf)).decode()
-open(OUT + '/models/figures.js', 'w').write('(window.__TWA=window.__TWA||{})["models/figures"]=' + json.dumps(meta, separators=(',', ':')) + ';')
-print('BYTES', len(buf)); print('PIV', piv); print('TORSO', tor)
+meta = {'eyes': eyes.round(5).tolist(), 'piv': piv, 'torso': sections(), 'back': [back_(-.15), back_(-.04), back_(.07)], 'bit': (poll + hdir * HL * .8).round(4).tolist()}
+write(parts, meta)
+print('PIV', piv)
