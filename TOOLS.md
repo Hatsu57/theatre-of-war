@@ -16,3 +16,11 @@
 2. Download `addon.py` from https://github.com/ahujasid/blender-mcp and install it in Blender under Edit > Preferences > Add-ons.
 3. In Blender's side panel (N key), open the MCP tab and connect.
 4. Open this repository in Claude Code on that computer and approve the `blender` server when asked.
+
+## ACE-Step 1.5 (music) on your own computer
+
+It runs on a graphics card with 6 GB of memory, using its smallest model and its built-in memory saving.
+
+1. Install [uv](https://docs.astral.sh/uv/) and [Git](https://git-scm.com/).
+2. Run `git clone https://github.com/ace-step/ACE-Step-1.5`, open that folder and run `uv sync`.
+3. Run `uv run acestep` and open the address it prints. The first start downloads the models.
