@@ -143,5 +143,32 @@
   "licence": "CC0",
   "url": "https://polyhaven.com/a/medieval_blocks_02",
   "group": "wall"
+ },
+ "theo_masonry": {
+  "name": "Theodosian wall masonry",
+  "authors": [
+   "Generated for Theatre of War (scripts/make-theo-wall.py)"
+  ],
+  "licence": "CC0",
+  "url": "",
+  "group": "theo"
+ },
+ "theo_ashlar": {
+  "name": "Dressed limestone",
+  "authors": [
+   "Generated for Theatre of War (scripts/make-theo-wall.py)"
+  ],
+  "licence": "CC0",
+  "url": "",
+  "group": "theo"
+ },
+ "theo_rubble": {
+  "name": "Mortared rubble core",
+  "authors": [
+   "Generated for Theatre of War (scripts/make-theo-wall.py)"
+  ],
+  "licence": "CC0",
+  "url": "",
+  "group": "theo"
  }
 }
