@@ -6,7 +6,7 @@ import { BATTLES } from '../data/battles/index.js';
 import { CATALOG } from '../data/catalog.js';
 import { ERA_BY_ID, BATTLE_TYPES } from '../data/eras.js';
 import { useStore } from '../store/useStore.js';
-import { matchesQuery } from '../hooks/useFilteredBattles.js';
+import { matchesQuery, nameRank } from '../hooks/useFilteredBattles.js';
 import { eraAt } from '../utils/timeline.js';
 import { focusBattle } from '../utils/actions.js';
 import { audio } from '../audio/engine.js';
@@ -47,8 +47,8 @@ export function SearchBox({ compact = false }) {
   const catalogReady = useStore((s) => s.catalogReady);
   const results = useMemo(() => {
     if (!query.trim()) return [];
-    // Full dossiers first, then catalogue entries.
-    const out = BATTLES.filter((b) => matchesQuery(b, query)).slice(0, 8);
+    // Full dossiers first, the best match of the name at the top, then catalogue entries.
+    const out = BATTLES.filter((b) => matchesQuery(b, query)).map((b) => [nameRank(b, query), b]).sort((a, b) => b[0] - a[0]).slice(0, 8).map((r) => r[1]);
     if (out.length < 8) for (const b of CATALOG) { if (matchesQuery(b, query)) { out.push(b); if (out.length >= 8) break; } }
     return out;
   }, [query, catalogReady]);

@@ -63,3 +63,19 @@ export function garrisonCourt(k) {
   k.hall(-w / 2 + 6, 0, -4, 8, 4, 26, M.plaster, '#ae9068', [{ y: 0.1, w: 1.1, h: 2.1, arch: 0, d: 0.5, step: 5 }], { topMat: M.plaster, topCol: '#a58a62', base: 2 });
   return k;
 }
+
+/** A mud-brick fort of the desert edge: round towers at the corners, half-towers between, flat-roofed rooms along the wall. */
+export function mudFort(k, { w = 48, h = 8.5, col = '#bd9d6e', top = '#a88a60' } = {}) {
+  const c = w / 2, both = [-1, 1], rows = [{ y: 0.1, w: 1.1, h: 2.1, arch: 0, d: 0.5, step: 5 }], mud = { topMat: M.plaster, topCol: top };
+  k.box(0, -4, 0, w, 4.15, w, M.plaster, top);
+  for (const s of both) {
+    k.box(s * c, -3, 0, 1.8, h + 3, w, M.plaster, col, M.plaster, top); k.box(0, -3, c, w, h + 3, 1.8, M.plaster, col, M.plaster, top); k.box(s * (c / 2 + 1.4), -3, -c, c - 2.8, h + 3, 1.8, M.plaster, col, M.plaster, top);
+    for (let i = -7; i <= 7; i++) { k.box(s * (c + 0.6), h, i * (w / 15), 0.6, 1, 1.7, M.plaster, col); k.box(i * (w / 15), h, c + 0.6, 1.7, 1, 0.6, M.plaster, col); if (Math.abs(i) > 1) k.box(i * (w / 15), h, -c - 0.6, 1.7, 1, 0.6, M.plaster, col); }
+    for (const t of both) k.drum(14, 3.6, s * c, -3, t * c, h + 5.4, M.plaster, col, [], mud);
+    k.drum(12, 2.6, s * c, -3, 0, h + 4, M.plaster, col, [], mud); k.drum(12, 2.6, s * 4.6, -3, -c, h + 4.6, M.plaster, col, [], mud);
+    k.hall(s * (c - 4.6), 0, 2, 7.2, 4.4, w - 14, M.plaster, col, rows, { on: s > 0 ? 'l' : 'r', ...mud, base: 2 });
+  }
+  k.drum(12, 2.6, 0, -3, c, h + 4, M.plaster, col, [], mud); k.box(0, 5, -c, 5, h - 3.6, 2, M.plaster, col, M.plaster, top);
+  k.hall(0, 0, c - 5, w * 0.5, 6.6, 8, M.plaster, col, rows, { on: 'f', ...mud, base: 2 });
+  return k;
+}

@@ -64,6 +64,7 @@ export const STYLE = {
   galata: { wall: M.banded, tone: '#b0a592', ash: '#b9b2a4', brick: '#b08f7c', pave: '#a39b8c' },
   stone: { wall: M.stone, tone: '#b8ae9c', ash: '#bfb6a4', brick: '#a5735a', pave: '#a39b8c' },
   south: { wall: M.stone, tone: '#cfbb92', ash: '#d6c6a0', brick: '#b08a62', pave: '#bba981' },
+  mud: { wall: M.plaster, tone: '#b8996f', ash: '#a98c64', brick: '#a98c64', pave: '#b39870' },
   works: { wall: M.brick, tone: '#a3816f', ash: '#c2bbac', brick: '#a3816f', pave: '#a39b8c' }, // weathered brick of the bastions, dressed stone at the corners
   brick: { wall: M.brick, tone: '#a8715a', ash: '#b9b2a4', brick: '#a5735a', pave: '#a39b8c' },
 };

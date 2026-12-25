@@ -29,14 +29,14 @@ function dateText(b) {
 const NO_THE = /(?:ius|us|ine I)$/;
 /** Tribes and parties of early Islam, as one says them in a sentence. */
 const SAID = { 'Early Muslims of Medina': 'the Muslims', 'Quraysh of Mecca': 'the Quraysh', 'Jews of Khaybar': 'the Jews of Khaybar', Hawazin: 'the Hawazin', 'Thaqif of Ta’if': 'the Thaqif',
-  'Caliphate of Ali': 'the army of Ali', 'Army of A’isha, Talha and al-Zubayr': 'the army of A’isha, Talha and al-Zubayr', 'Army of Mu’awiya': 'the army of Mu’awiya', 'Husayn ibn Ali and supporters': 'the companions of Husayn' };
+  'Caliphate of Ali': 'the army of Ali', 'Army of A’isha, Talha and al-Zubayr': 'the army of A’isha, Talha and al-Zubayr', 'Army of Mu’awiya': 'the army of Mu’awiya', 'Husayn ibn Ali and supporters': 'the companions of Husayn', 'Banu Hanifa': 'the Banu Hanifa', 'Byzantine Exarchate of Africa': 'the Roman province of Africa' };
 function side(name) {
   const n = bare(name); if (SAID[n]) return SAID[n];
   if (/\b(?:Empire|Kingdom|Republic|Caliphate|Order|League|Duchy|Union|States|Confederation|Confederacy|Commonwealth|Sultanate|dynasty|Monarchy|Coalition|Alliance|Army|Horde|Khaganate|Ilkhanate|Movement|Crown|House|Tsardom|Eyalet|Principality|party|Hospitaller|principalities|coalition|County|Emirate|Protectorate|Mandate)\b/.test(n) || (/s$/.test(n) && !NO_THE.test(n))) return `the ${n}`;
   return n;
 }
 /** Sides whose name takes a plural verb ("the Goths fight"). */
-const plural = (n) => (/s$|Hospitaller$|^the (?:Quraysh|Hawazin|Thaqif|Jews of|companions of)/.test(n) || / allies$/.test(n)) && !/States$|Flanders$/.test(n) && !NO_THE.test(n);
+const plural = (n) => (/s$|Hospitaller$|^the (?:Quraysh|Hawazin|Thaqif|Banu Hanifa|Jews of|companions of)/.test(n) || / allies$/.test(n)) && !/States$|Flanders$/.test(n) && !NO_THE.test(n);
 const leader = (list) => { const n = bare(list?.[0]); return !n || /^(?:-|Unknown|unknown)/.test(n) ? '' : /^(?:Duke|Earl|Count|Comte|Marquis|Bishop|Avar Khagan)\b/.test(n) ? `the ${n}` : n; };
 /** "the United States and its allies", when the record names more than one power on a side. */
 const COALITION = /Coalition|League|Alliance|Allies|Crusaders|coalition|principalities/;
@@ -67,18 +67,19 @@ export function narrate(b, replay) {
   ].map((s) => (b.type === 'naval' ? s.replace('Two armies, two commands', 'Two fleets, two commands') : s))));
   const fa = b.forces?.sideA, fb = b.forces?.sideB;
   if (fa && fb) {
-    const men = b.type === 'naval' ? 'men, soldiers and crews together,' : 'men';
+    const men = b.forces.unit ? b.forces.unit : b.type === 'naval' ? 'men, soldiers and crews together,' : 'men';
     open.push(`${pick(b, 2, ['The numbers:', 'How strong are they?', 'The strength of each side:'])} ${range(fa)} ${men} for ${A}, and ${range(fb)} for ${B}.`);
     const q = mid(fa) / mid(fb), k = q > 1 ? q : 1 / q; let word = '';
     for (const [lim, w] of ODDS) if (k >= lim) word = w;
     const few = q > 1 ? B : A;
     open.push(word ? `${range(fa).startsWith('about') && range(fb).startsWith('about') ? 'That leaves the balance uneven:' : 'Taking the middle of those estimates,'} ${few} ${plural(few) ? 'are' : 'is'} outnumbered ${word}.` : 'On paper, it is close to an even fight.');
   }
-  if (b.terrain) open.push(...sentences(`${pick(b, 3, ['Look at the ground.', 'The ground matters here.', 'First, the ground.'])} ${cap(b.terrain)}`));
+  if (b.terrain) open.push(...sentences(`${pick(b, 3, b.type === 'naval' ? ['Look at the waters.', 'The place matters here.', 'First, the waters.'] : ['Look at the ground.', 'The ground matters here.', 'First, the ground.'])} ${cap(b.terrain)}`));
   if (b.weather && !/^(?:unknown|not recorded|no )/i.test(b.weather)) open.push(...sentences(`${pick(b, 4, ['The weather:', 'And the weather:', 'The conditions:'])} ${b.weather}`));
   // ---- the fighting, phase by phase, with the deciding moment where it falls
   const key = words(b.keyMoment); let best = -1, score = 0.16;
   replay.phases.forEach((p, i) => { const s = shared(key, words(`${p.title} ${p.caption}`)) + (i > 0 ? 0.02 : 0); if (s > score) { score = s; best = i; } });
+  if (replay.key != null) { best = replay.key; score = 0.5; } // the phase of the deciding moment, where the words alone would mislead
   replay.phases.forEach((p, i) => {
     const out = beats[i], t = (p.time || '').trim();
     if (i > 0 && t && t !== replay.phases[i - 1].time) out.push(end(cap(t)));

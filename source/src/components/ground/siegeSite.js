@@ -21,12 +21,15 @@ import { recordedWeather, fieldOf } from '../../utils/weather.js';
 import { cloister, market } from '../landmarks/cities.js';
 import { hagiaSophia, stStephens, cathedral, basilica, castle, stAngelo, mosque, haram, sepulchre, russian } from '../landmarks/monuments.js';
 import { clanQuarter } from '../landmarks/arabia.js';
+import { damascusCathedral, holySepulchre637, templeMountRuins } from '../landmarks/lateRoman.js';
 import { landmarkMaterial } from '../landmarks/mason.js';
 import { placeBuilding } from '../landmarks/place.js';
 import { LAND_WALL, MARMARA, HORN } from './seaWalls.js';
 import { byzantineCity, ottomanSiege1453 } from './constantinople.js';
 import { ottomanTroops, defenders1453 } from '../diorama/troops.js';
 
+/** Points every few dozen metres along a closed outline, its corners eased. */
+const curve = (P, n = 3) => P.flatMap((p, i) => { const q = P[(i + 1) % P.length]; return Array.from({ length: n }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]); });
 const stalls = (at, b = 90) => ({ build: (k) => market(k, 6, 3), at, b, r: 22, rise: 1, plinth: false });
 // What stood round the great buildings, on its known site: the old Hofburg and the Minorites' church in Vienna,
 // the hospitals of the Knights, the Pillars' Khan at Acre (1784), Orléans' Châtelet at the bridge, the palace on the Cité.
@@ -55,6 +58,10 @@ const SITES = {
   'acre-1799': { centre: [35.0690, 32.9230], r: 380, curtain: 10.5, camp: 80, defender: 'A', marks: [{ build: (k) => mosque(k, { r: 9, minarets: 1, mh: 42 }), at: [35.0705, 32.9235], b: 180, r: 42 }, { build: (k) => cloister(k, { w: 56, d: 44, h: 11, col: '#cbb68c' }), at: [35.0697, 32.9205], b: 200, r: 38 }, stalls([35.0690, 32.9226])] },
   'jerusalem-1099': { centre: [35.2330, 31.7780], r: 480, camp: 330, defender: 'B', marks: [{ build: haram, floors: [[-154, 130, -255, 215, -3], [-65, 65, -77.5, 77.5, 0]], rise: 25, plinth: false, at: [35.2354, 31.7780], b: 0, r: 175, rect: [165, 250] }, { build: sepulchre, at: [35.2296, 31.7785], b: 90, r: 52 }, { build: (k) => castle(k, { w: 74, d: 40, h: 12, towers: 'square', tr: 7, th: 20, keep: null, gate: 'square', ranges: 0, col: '#cbb68c' }), at: [35.2280, 31.7761], b: 90, r: 50 }, stalls([35.2318, 31.7768], 10)] },
   'antioch-1098': { centre: [36.1650, 36.2050], r: 1200, camp: 300, defender: 'B', marks: [{ build: (k) => castle(k, { w: 70, d: 44, h: 11, tr: 5, th: 17, keep: [12, 20, 10, 4], ranges: 0 }), at: [36.1750, 36.1985], crest: 420, rise: 14, b: 300, r: 54 }] },
+  // Damascus: the Roman wall with its seven gates, 1,500 by 800 metres. No engine is recorded, nor at Jerusalem.
+  'damascus-635': { centre: [36.3095, 33.5108], r: 620, trace: curve([[36.3017, 33.5082], [36.3036, 33.5071], [36.3062, 33.5058], [36.3098, 33.5056], [36.3135, 33.5061], [36.3164, 33.5072], [36.3179, 33.5095], [36.3176, 33.5118], [36.3154, 33.5137], [36.3125, 33.5143], [36.3090, 33.5147], [36.3055, 33.5146], [36.3022, 33.5139], [36.3008, 33.5112]]),
+    gates: [[36.3179, 33.5095], [36.3154, 33.5137], [36.3112, 33.5145], [36.3045, 33.5145], [36.3026, 33.5077], [36.3062, 33.5058], [36.3164, 33.5072]], camp: 100, defender: 'B', engines: 0, marks: [{ build: damascusCathedral, at: [36.3065, 33.5117], b: 90, r: 94, plinth: false }, stalls([36.3100, 33.5092])] },
+  'jerusalem-637': { centre: [35.2330, 31.7780], r: 480, camp: 330, defender: 'B', engines: 0, marks: [{ build: templeMountRuins, floors: [[-154, 130, -255, 215, -3]], rise: 25, plinth: false, at: [35.2354, 31.7780], b: 0, r: 175, rect: [165, 250] }, { build: holySepulchre637, at: [35.2292, 31.7785], b: 270, r: 78 }, stalls([35.2318, 31.7768], 10)] },
   // Ta'if: a small walled town of tower houses in its gardens. One stone-thrower is recorded, and a siege of two to four weeks.
   'taif-630': { centre: [40.4125, 21.2705], r: 230, curtain: 7, camp: 200, defender: 'B', engines: 1, tents: 380, marks: [{ build: clanQuarter, plinth: false, at: [40.4125, 21.2705], b: 20, r: 40 }] },
   'smolensk-1812': { centre: [32.0505, 54.7828], r: 900, curtain: 13, brick: true, camp: 220, defender: 'B', marks: [{ build: (k) => russian(k, { w: 40, d: 52, h: 37, r: 5.4, col: '#9db3a0', gold: true }), at: [32.0560, 54.7884], b: 90, r: 48 }, stalls([32.0525, 54.7850])] },
@@ -254,7 +261,7 @@ export function buildSiege(g, battle, { isMobile, time = { value: 0 }, textureSi
   } else {
     const [mx, mz] = [(trace[0][0] + trace[1][0]) / 2, (trace[0][1] + trace[1][1]) / 2], d = [trace[1][0] - trace[0][0], trace[1][1] - trace[0][1]], dl = Math.hypot(...d), side = inside(poly, mx + (d[1] / dl) * 4, mz - (d[0] / dl) * 4) ? -1 : 1, lat = site.centre[1], cool = lat > 44, roof = cool && year < 1700 ? '#7c4a38' : null;
     // Gates: one towards the camp and two or three others.
-    const gates = [0, 0.27, 0.52, 0.76].map((f) => { const k = Math.floor((f + 0.02) * n) % n, a = trace[k], b = trace[(k + 1) % n]; return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, shut: true, w: 3.4, h: 3.4 }; });
+    const gates = site.gates ? site.gates.map((q) => { const [x, z] = toXZ(q); return { x, z, shut: true, w: 3.4, h: 3.8, reach: 40 }; }) : [0, 0.27, 0.52, 0.76].map((f) => { const k = Math.floor((f + 0.02) * n) % n, a = trace[k], b = trace[(k + 1) % n]; return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, shut: true, w: 3.4, h: 3.4 }; });
     W.wall({ pts: poly, side, closed: true, style: site.brick ? 'brick' : lat < 40 ? 'south' : 'stone', H: wallH, T: site.brick ? 5.2 : 3.4, every: 50, tower: { w: 8.6, d: 6.4, h: wallH + 6.5, r: 4.6, win: 2, side: 1, kinds: cool ? ['sq', 'round', 'round'] : ['sq', 'sq', 'round'], roof }, gates, stairs: 2, main: true });
     front = W.front.filter((f) => f.nx * campDir[0] + f.nz * campDir[1] > 0.35); walks = W.walks;
   }
@@ -344,7 +351,7 @@ export function buildSiege(g, battle, { isMobile, time = { value: 0 }, textureSi
   let siege53 = null;
   if (front.length) {
     // Engines before the walls: guns from the 15th century, stone-throwers and towers before.
-    const guns = year >= 1420, nE = site.engines ? site.engines : guns ? (year === 1453 ? 26 : 16) : year >= 1100 ? 12 : 8, spots = [];
+    const guns = year >= 1420, nE = site.engines != null ? site.engines : guns ? (year === 1453 ? 26 : 16) : year >= 1100 ? 12 : 8, spots = [];
     siege53 = theo && year === 1453 ? ottomanSiege1453({ g, toXZ, H, land, lim, rand, front, camp, W, solids, outsideLand, galataPoly: city.galataPoly, isMobile, nE, spots }) : null;
     if (!spots.length) for (let i = 0; i < nE; i++) {
       const f = front[Math.floor(((i + 0.5) / nE) * front.length)];

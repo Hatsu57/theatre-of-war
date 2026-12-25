@@ -221,6 +221,17 @@ function charge(r) {
   return normalize(out, 0.8);
 }
 
+function trumpet(r) {
+  // An elephant's scream: a brassy, breaking tone that leaps up and sinks away, with breath in it.
+  const L = 1.3 + r() * 0.5, out = buf(L), top = 380 + r() * 120; let ph = 0, p2 = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SR, x = t / L, f = top * (0.55 + 0.75 * Math.min(1, x * 9) - 0.42 * x * x) * (1 + 0.025 * Math.sin(2 * Math.PI * 27 * t) + 0.012 * (r() - 0.5));
+    ph += f / SR; p2 += (f * 0.502) / SR; const saw = 2 * (ph % 1) - 1, sub = 2 * (p2 % 1) - 1, a = Math.min(1, x * 14) * Math.min(1, (1 - x) * 5);
+    out[i] = a * (Math.tanh(saw * 2.2) * 0.6 + sub * 0.35 * (0.5 + 0.5 * Math.sin(t * 63)) + (r() * 2 - 1) * 0.16);
+  }
+  const body = biquad(out.slice(), 'bp', 950, 1.1), high = biquad(out.slice(), 'bp', 2300, 1.6); for (let i = 0; i < out.length; i++) out[i] = out[i] * 0.18 + body[i] * 0.9 + high[i] * 0.55;
+  return normalize(out, 0.8);
+}
 /** Glottal pulse train through vowel formants: one voice. */
 function voice(r, len, { f0, glide = 0, vowel = 'a', vib = 5, rough = 0.3 }) {
   const F = { a: [[750, 1], [1200, 0.6], [2600, 0.25]], o: [[500, 1], [900, 0.5], [2400, 0.15]], e: [[550, 1], [1800, 0.5], [2500, 0.3]], u: [[350, 1], [800, 0.4], [2300, 0.1]] }[vowel];
@@ -318,7 +329,7 @@ const RECIPES = {
   sword: [sword, 6], shield: [shield, 4], mail: [mail, 3], arrow: [arrow, 4], thunk: [thunk, 3], bow: [bowstring, 3],
   musket: [(r) => gunshot(r, false), 4], rifle: [(r) => gunshot(r, true), 4], mg: [mgBurst, 3], cannon: [cannon, 3], shell: [shell, 3],
   hoof: [hoof, 4], charge: [charge, 1], warcry: [warcry, 2], din: [din, 2], drum: [drum, 2], engine: [engine, 1],
-  propeller: [propeller, 2], siren: [siren, 1], oar: [oar, 3],
+  trumpet: [trumpet, 3], propeller: [propeller, 2], siren: [siren, 1], oar: [oar, 3],
 };
 
 function impulse(ctx, sec, decay) {
@@ -403,7 +414,7 @@ export class BattleSfx {
   emit(kind, { pan = 0, dist = 0.4, n = 1 } = {}) {
     if (!this.bank || !this.state.active) return;
     const now = this.ctx.currentTime;
-    const minGap = { arrows: 0.25, volley: 0.12, cannon: 0.18, shell: 0.25, impact: 0.08, melee: 0.05, clang: 0.09, hit: 0.09, crash: 0.15, charge: 1.5, cry: 4, tank: 0.3, plane: 0.4, siren: 2.2, oar: 0.25, launch: 0.6 }[kind] ?? 0.1;
+    const minGap = { arrows: 0.25, volley: 0.12, cannon: 0.18, shell: 0.25, impact: 0.08, melee: 0.05, clang: 0.09, hit: 0.09, crash: 0.15, charge: 1.5, elephant: 1.9, cry: 4, tank: 0.3, plane: 0.4, siren: 2.2, oar: 0.25, launch: 0.6 }[kind] ?? 0.1;
     if (now - (this.last[kind] || 0) < minGap) return;
     this.last[kind] = now;
     const y = this.state.year;
@@ -442,6 +453,7 @@ export class BattleSfx {
       case 'hit': this.play(y < 1500 && Math.random() < 0.6 ? 'mail' : 'thunk', { pan, dist, gain: 0.4, rate: 0.85 + Math.random() * 0.2 }); break;
       case 'crash': this.play('shield', { pan, dist, gain: 0.55, rate: 0.75 }); this.play('hoof', { pan, dist, gain: 0.5, when: 0.05 }); break;
       case 'charge': this.play('charge', { pan, dist, gain: 0.7 }); this.play('warcry', { pan, dist: dist + 0.1, gain: 0.5, when: 0.3 }); break;
+      case 'elephant': this.play('trumpet', { pan, dist, gain: 0.5, rate: 0.82 + Math.random() * 0.3 }); break;
       case 'cry': this.play('warcry', { pan, dist, gain: 0.55 }); break;
       case 'hooves': {
         // A galloping squadron: overlapping four-beat hoof strikes across the next second.

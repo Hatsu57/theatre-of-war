@@ -51,7 +51,7 @@ function Forces({ battle }) {
       <div className={`min-w-0 flex-1 ${right ? 'text-right' : ''}`}>
         <div className="truncate font-display text-[17px] font-semibold" style={{ color }}>{battle.belligerents[k][0].replace(/\s*\([^)]*\)/g, '')}</div>
         {c && !/^(-|unknown)/i.test(c) && <div className="truncate text-[12.5px] text-slate-300">{c}</div>}
-        {f && <div className="mt-0.5 text-[13px] tabular-nums text-slate-100">{fmt(f)}</div>}
+        {f && <div className="mt-0.5 text-[13px] tabular-nums text-slate-100">{fmt(f)}{battle.forces.unit ? ` ${battle.forces.unit}` : ''}</div>}
       </div>
     );
   };

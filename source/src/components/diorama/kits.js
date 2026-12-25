@@ -38,7 +38,7 @@ const NATIONS = [
   ['ottoman', /ottoman|turk|regency of algiers/],
   ['byzantine', /byzant|eastern roman|nicaea|trebizond|epirus/],
   ['rome', /roman empire|western roman|roman republic|rome\b|septimius severus|clodius albinus|pescennius niger|constantin(?:e|us)\b|constantius|maxentius|licinius|magnentius|domain of soissons/],
-  ['arab', /caliphate|rashidun|umayyad|abbasid|fatimid|ayyubid|mamluk|emirate|almohad|almoravid|nasrid|moor|saracen|arab|tulunid|aghlabid|hamdanid|marinid|wattasid|saadi|republic of the rif|muslims of medina|quraysh|husayn|morocco|ghatafan|banu (?:asad|sulaym)|jews of khaybar|ghassanid|hawazin|thaqif|kharijites|army of (?:a’isha|mu’awiya)/],
+  ['arab', /caliphate|rashidun|umayyad|abbasid|fatimid|ayyubid|mamluk|emirate|almohad|almoravid|nasrid|moor|saracen|arab|tulunid|aghlabid|hamdanid|marinid|wattasid|saadi|republic of the rif|muslims of medina|quraysh|husayn|morocco|ghatafan|banu (?:asad|sulaym|hanifa)|jews of khaybar|ghassanid|hawazin|thaqif|kharijites|army of (?:a’isha|mu’awiya)/],
   ['persian', /sasanian|sassanid|persia|safavid|seljuk|sultanate of rum|khwarazm|ghaznavid|saffarid|buyid|samanid|qoyunlu|palmyr|parthia|artuqid|afsharid/],
   ['steppe', /mongol|golden horde|ilkhan|\bhuns?\b|\bavars?\b|cuman|kipchak|pecheneg|khazar|tatar|timur|^bulgars$/],
   ['germany', /nazi|third reich|wehrmacht|german empire|weimar|germany|east francia|schmalkald|landeswehr|freikorps/],

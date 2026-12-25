@@ -2,7 +2,7 @@
 // both derived from the replay's feature list (normalised board coordinates, x east, y north).
 import { recordedWeather, dormancy } from '../../utils/weather.js';
 import * as THREE from 'three';
-import { battleClimate } from '../../utils/battleClimate.js';
+import { battleClimate, bareLand } from '../../utils/battleClimate.js';
 import { paintTowns } from './boardTown.js';
 import { fieldWork } from './siege.js';
 import { isBridge } from '../../data/rivers.js';
@@ -88,7 +88,7 @@ export function boardClimate(battle) {
   // Snow on the board only where the record has it for the day (frozen ground, snow, frost).
   const { snow: winter, month } = recordedWeather(battle);
   const dormant = winter || arid > 0.25 ? 0 : dormancy(battle, month);
-  return { arid, winter, dormant };
+  return { arid, winter, dormant, steppe: arid > 0.5 && bareLand(battle) < 0.65 };
 }
 
 /** The river a flotilla works on: the nearest to any of its stations, unless it lies in open water. */
@@ -270,10 +270,10 @@ export function paintBoard(replay, battle, size = 1024) {
   c.width = c.height = size;
   const g = c.getContext('2d');
   const P = (x, y) => [((x + 1) / 2) * size, ((1 - y) / 2) * size];
-  const { arid, winter, dormant } = boardClimate(battle);
+  const { arid, winter, dormant, steppe } = boardClimate(battle);
   const naval = battle.type === 'naval';
   const hexMix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
-  const base = winter ? '#d6dbe0' : arid > 0.5 ? '#b09667' : arid > 0.25 ? '#8a8350' : hexMix('#566a33', '#625f3b', dormant);
+  const base = winter ? '#d6dbe0' : steppe ? '#9c8a56' : arid > 0.5 ? '#b09667' : arid > 0.25 ? '#8a8350' : hexMix('#566a33', '#625f3b', dormant);
   const field = winter ? ['#c9cfd6', '#e3e6ea'] : arid > 0.5 ? ['#a88d5c', '#bba373'] : ['#62773a', '#6f7f3c', '#7d8443', '#4d6230', '#857a45'].map((c, i) => hexMix(c, ['#6d683f', '#77693f', '#80744f', '#57603a', '#66543c'][i], dormant)); // straw, stubble, winter corn, plough
   const sea = ['#163a52', '#1f4c66'];
 

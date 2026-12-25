@@ -5,6 +5,7 @@ import { Mason, M } from './mason.js';
 import * as K from './monuments.js';
 import * as C from './cities.js';
 import * as A from './arabia.js';
+import * as LR from './lateRoman.js';
 
 const TILED = { roof: '#7f4e3c', roofMat: M.tile };
 const NOTHING = /\bcamp\b|^from\b|^to(ward|wards)?\b|dykes|^(utah|omaha|gold|juno|sword)$|\b(cove|bay|cape|cap|airfield|wells|ford|road|gorge|island|hill|bridges|horizon|quarter)\b|\bposts? of\b|cauldron|knightsbridge|blackbirds|persians|busta|aqqaqir|medauuar|milestone|ruins of|kamiesch|inkerman|embabeh/i;
@@ -34,6 +35,8 @@ const FORTS = [
   [/st nicholas/, (y) => (k) => C.seaTower(k, { wall: y > 1481 })], [/accursed|king hugh/, () => (k) => C.seaTower(k, { r: 9, h: 20, wall: false })],
   [/templar/, () => (k) => K.castle(k, { w: 66, d: 56, h: 17, towers: 'square', tr: 8, th: 28, keep: null, ranges: 11, gate: 'square', col: '#cbb68c' })],
   [/st angelo/, () => K.stAngelo],
+  [/qudays/, () => (k) => A.mudFort(k)],
+  [/fortress of babylon/, () => (k) => K.castle(k, { w: 110, d: 84, h: 13, towers: 'round', tr: 7, th: 16, keep: null, ranges: 0, mid: true, col: '#b9977a' })],
   [/^na’im|^al-sa’b|^al-shiqq|^al-qamus|^al-watih/, () => A.oasisFort], [/qurayza/, () => A.clanQuarter],
   [/camp of husayn/, () => camp({ n: 0, tents: 12 })],
   [/carroccio/, () => C.carroccio],
@@ -42,7 +45,7 @@ const FORTS = [
 ];
 const NAMED = [
   // Arabia and the first garrison towns, before the great mosques
-  [/^mecca/, (y) => (y < 700 ? A.kaaba : null)], [/^medina|^ta’if/, (y) => (y < 700 ? A.clanQuarter : null)], [/^basra|^kufa/, (y) => (y < 680 ? A.garrisonCourt : null)], [/khurayba|^mu’tah|^musharif/, () => A.towerHouse],
+  [/^mecca/, (y) => (y < 700 ? A.kaaba : null)], [/^medina|^ta’if/, (y) => (y < 700 ? A.clanQuarter : null)], [/^basra|^kufa/, (y) => (y < 680 ? A.garrisonCourt : null)], [/khurayba|^aqraba|quss al-natif|^mu’tah|^musharif/, () => A.towerHouse],
   // Second round: towns that had been given the usual church, mosque or castle of their region.
   [/kharkov/, (y) => (y >= 1928 ? C.derzhprom : null)],
   [/^papelotte|^sokolnitz|^gheluvelt/, () => farm('farm')], [/belle alliance/, () => farm('inn')],
@@ -77,8 +80,9 @@ const NAMED = [
   [/^moscow/, (y) => (y >= 1937 ? C.redSquare : null)],
   [/hagia sophia|^constantinople/, (y) => (y >= 537 ? (k) => K.hagiaSophia(k, y) : (k) => K.basilica(k, { L: 70, porch: true }))],
   [/blachernae/, (y) => (y >= 1081 ? K.blachernae : (k) => K.basilica(k, { L: 48, porch: true, towers: 0 }))],
-  [/temple mount/, (y) => (k) => K.domeOfRock(k, y)],
-  [/^jerusalem/, (y) => (k) => K.domeOfRock(k, y)],
+  [/temple mount/, (y) => (y < 691 ? LR.templeMountRuins : (k) => K.domeOfRock(k, y))],
+  [/^damascus/, (y) => (y >= 391 && y < 706 ? LR.damascusCathedral : null)],
+  [/^jerusalem/, (y) => (y < 326 ? null : y < 691 ? LR.holySepulchre637 : (k) => K.domeOfRock(k, y))],
   [/st stephen/, (y) => (k) => K.stStephens(k, y)],
   [/kärntnertor/, () => (k) => K.castle(k, { w: 26, d: 16, h: 10, tr: 4, th: 17, keep: [11, 28, 0, 2], ranges: 0, roofs: true })],
   [/grand master/, () => (k) => K.castle(k, { w: 78, d: 72, h: 17, towers: 'square', tr: 6, th: 23, keep: null, ranges: 11, col: '#c4ab78', chapel: true })],
@@ -110,7 +114,7 @@ const NAMED = [
   [/^durham/, () => cath({ L: 128, w: 12, h: 24, towers: 44, spires: 0, fleche: 0, col: '#a89470' })],
   [/salamanca/, () => cath({ L: 104, w: 14, h: 38, towers: 60, fleche: 0, col: '#c9a873', ...TILED })],
   [/pliska/, () => (k) => K.castle(k, { w: 74, d: 60, h: 10, towers: 'round', tr: 4, th: 14, keep: null, ranges: 0, mid: true })],
-  [/qadisiyyah|nahavand/, () => (k) => K.castle(k, { w: 60, d: 60, h: 11, tr: 4, th: 14, keep: null, ranges: 8, brick: true, col: '#c2a06c', mid: true })],
+  [/qadisiyyah|nahavand/, () => (k) => A.mudFort(k, { w: 64, h: 10 })],
   [/satala/, () => (k) => K.castle(k, { w: 90, d: 70, h: 9, towers: 'square', tr: 4, th: 13, keep: null, ranges: 7, gate: 'square' })],
   [/dorostolon|varna|tarifa|tiberias|grandson|laupen|murten|nancy|stirling|falkirk|dyrrhachium|anchialos|manzikert|homs|ascalon|muret|legnica|lewes|shrewsbury|balaklava|šlisselburg|shlisselburg|naissus|kars\b|goriz|megiddo|beisan/, (y) => (y >= 370 ? (k) => K.castle(k, { w: 54, d: 48, h: 12, tr: 5, th: 19, keep: y < 1500 ? [13, 29, 4, 6] : null }) : (k) => K.temple(k))],
 ];
@@ -125,6 +129,7 @@ export function buildingFor(label, year, lat = 50, lon = 10) {
   for (const [re, f] of NAMED) if (re.test(L)) { const b = f(year); if (b) return b; }
   if (/mosque/.test(L)) return (k) => K.mosque(k);
   if (/castle|citadel|kremlin|keep|palace|fort\b|fortress/.test(L)) return (k) => K.castle(k);
+  if (year >= 226 && year < 652 && lon > 42 && lat > 29.5 && lat < 38) return LR.fireTemple;                 // Sasanian Iraq and Iran
   if (year < 330) return (k) => K.temple(k);                                             // pagan towns: the forum's temple
   if (year < 700 || (year < 1100 && lat < 47)) return lon > 19 ? (k) => K.byzChurch(k, year < 700 ? { corners: 0 } : { corners: 1 }) : (k) => K.basilica(k, { L: 46, porch: true, towers: year > 750 ? 1 : 0 });
   if (muslimSouth(year, lat, lon)) return year > 1550 && lon > 8 ? (k) => K.mosque(k, { r: 7, court: false, mh: 30, col: '#d2c19b', dome: '#d9ccab' }) : (k) => K.hypostyle(k, { w: 46, d: 60, mh: 30 });

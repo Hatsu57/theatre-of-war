@@ -57,7 +57,8 @@ export function wallPlan(replay, battle, heightFn, rings = []) {
       W.wall({ pts, side, style: 'theo', key: 'i', H: 12.16, T: 5, every: 44, tower: { w: 10, d: 6.2, h: 18.6, r: 5, kinds: ['sq', 'sq', 'sq', 'oct'] }, gates: G, stairs: 2, main: true, ruin: near(B?.inner) });
       W.wall({ pts: offsetLine(pts, theo.outer, side), side, style: 'theo', key: 'o', H: 8.2, T: 2.2, every: 44, shift: 0.5, tower: { w: 5.2, d: 3.4, h: 12, r: 2.8, win: 1, side: 1, kinds: ['sq', 'round'] }, arches: true, gates: og, ruin: near(B?.outer) });
       ctx.land = (x, z) => !wet(x, z); W.moat({ st: stations(pts, side, 8), off: theo.moat.off, W: theo.moat.W, depth: theo.moat.depth, gates: og, fill: near(B?.fill) }); ctx.land = () => true;
-    } else if (!low) {
+    } else if (f.garden) W.wall({ pts, side, closed, style: 'mud', key: 'g', H: 6.4, T: 1.8, every: 0, gates: gates.slice(0, 1).map((g) => ({ ...g, w: 3, h: 3.6 })), stairs: 0, men: false }); // the mud wall round a palm garden
+    else if (!low) {
       const style = theo ? 'theo' : battle.lat < 40 ? 'south' : 'stone', sea = !!theo, H = sea ? 10.5 : 12.16, main = { pts, side, closed, style, H, T: sea ? 3.6 : 4.2, every: sea ? 50 : 42, tower: { w: 8.4, d: 5.6, h: H + 5.6, r: 4.4, win: 2, side: 1, kinds: cool ? ['sq', 'round', 'round'] : ['sq', 'sq', 'round'], roof: cool ? '#7c4a38' : null }, gates, stairs: 2, main: true };
       W.wall(main); end({ style, w: 9.4, h: H + 6.4, H }); if (/double/i.test(f.label || '')) W.wall({ ...main, pts: offsetLine(pts, 14, side, closed), key: 'o', H: 7.6, T: 2.4, shift: 0.5, tower: { w: 5.4, d: 3.4, h: 11, r: 2.9, win: 1, side: 1, kinds: ['sq', 'round'] }, gates: gates.map((g) => ({ ...g, x: g.x + g.n[0] * 14, z: g.z + g.n[1] * 14 })), stairs: 0, main: false });
     } else {

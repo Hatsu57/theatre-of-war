@@ -23,10 +23,11 @@ import ww12 from './ww1-2.js';
 import interwar2 from './interwar-2.js';
 import ww22 from './ww2-2.js';
 import earlyIslam from './early-islam.js';
+import earlyConquests from './early-conquests.js';
 import { fracYear, mid } from '../../utils/format.js';
 
 const RAW = [...roman, ...earlyMedieval, ...highMedieval, ...lateMedieval, ...gunpowder, ...absolutism, ...napoleonic, ...nationalism, ...ww1, ...interwar, ...ww2,
-  ...roman2, ...earlyMedieval2, ...highMedieval2, ...lateMedieval2, ...gunpowder2, ...absolutism2, ...napoleonic2, ...nationalism2, ...ww12, ...interwar2, ...ww22, ...earlyIslam];
+  ...roman2, ...earlyMedieval2, ...highMedieval2, ...lateMedieval2, ...gunpowder2, ...absolutism2, ...napoleonic2, ...nationalism2, ...ww12, ...interwar2, ...ww22, ...earlyIslam, ...earlyConquests];
 
 function troopsOf(b) {
   const f = b.forces || {};

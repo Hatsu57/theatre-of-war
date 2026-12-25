@@ -3,7 +3,7 @@
 //   id, name, altNames[], war, era, startDate, endDate, datePrecision?, lat, lon,
 //   type: 'land' | 'naval' | 'siege' | 'air' | 'amphibious',
 //   belligerents: { sideA[], sideB[] }, commanders: { sideA[], sideB[] },
-//   forces:     { sideA: [min,max] | null, sideB: [min,max] | null, note? },
+//   forces:     { sideA: [min,max] | null, sideB: [min,max] | null, note?, unit? ('ships' where ships are counted, not men) },
 //   casualties: { sideA: [min,max] | null, sideB: [min,max] | null, note? },
 //   terrain, weather, tactics, keyMoment,
 //   outcome: 'sideA' | 'sideB' | 'inconclusive', decisive, significance, aftermath,

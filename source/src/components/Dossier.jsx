@@ -121,7 +121,7 @@ function Comparison({ b }) {
           <div className="grid grid-cols-[72px_1fr_76px] items-center gap-x-2.5 gap-y-1.5 text-[11.5px]">
             <span className="text-slate-400">Forces</span>
             <Bar range={b.forces[s.key]} max={max} color={s.color} />
-            <span className="text-right tabular-nums text-slate-200">{fmtRange(b.forces[s.key])}</span>
+            <span className="text-right tabular-nums text-slate-200">{fmtRange(b.forces[s.key])}{b.forces[s.key] && b.forces.unit ? ` ${b.forces.unit}` : ''}</span>
             <span className="text-slate-400">Casualties</span>
             <Bar range={b.casualties[s.key]} max={max} color={COLORS.crimson} />
             <span className="text-right tabular-nums text-slate-200">{fmtRange(b.casualties[s.key])}</span>

@@ -43,7 +43,7 @@ export function layRivers(replays) {
   for (const r of Object.values(replays)) for (const f of r.features) {
     if (f.type !== 'river' || f.half) continue;
     const name = f.label || '', size = (SIZE.find(([re]) => re.test(name)) || [0, 70])[1], real = size / ((r.scaleKm || 10) * 1000);
-    f.dry = DRY.test(name);
+    f.dry = f.dry || DRY.test(name);
     f.half = Math.min(0.032, Math.max(size >= 400 ? 0.023 : size >= 200 ? 0.019 : size > 20 ? 0.014 : 0.0095, real));
     const flow = (FLOW.find(([re]) => re.test(name)) || [])[1], a = f.points[0], b = f.points[f.points.length - 1];
     const pts = flow && (b[0] - a[0]) * flow[0] + (b[1] - a[1]) * flow[1] < 0 ? [...f.points].reverse() : f.points;

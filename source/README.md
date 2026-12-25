@@ -2,8 +2,8 @@
 
 An interactive 3D atlas of land, naval and siege battles from 100 AD to 1945. The map runs from the Atlantic to Iran and from the Sahara to the North Cape. It has two tiers of battles:
 
-- **359 full dossiers.** Each has forces, casualties, commanders, a narrative and an analysis. Where sources disagree, figures are given as ranges. 230 of them have animated tactical replays, and every one has a real-terrain ground view.
-- **6,276 catalogue entries from Wikidata (CC0).** Each carries a name, date, place, war and participants as recorded there. No figures are added to them.
+- **368 full dossiers.** Each has forces, casualties, commanders, a narrative and an analysis. Where sources disagree, figures are given as ranges. 240 of them have animated tactical replays, and every one has a real-terrain ground view.
+- **6,264 catalogue entries from Wikidata (CC0).** Each carries a name, date, place, war and participants as recorded there. No figures are added to them.
 
 The basemap is NASA Blue Marble satellite imagery over real elevation and bathymetry. Borders for every era are redrawn from *Cliopatria* (Seshat Global History Databank, CC BY 4.0). Everything is bundled, so the app needs no API keys, accounts or tile servers at run time. Built with React, Three.js (react-three-fiber), GSAP, Framer Motion and Web Audio.
 
@@ -37,7 +37,7 @@ npm run dev            # http://localhost:5173
 | --- | --- |
 | `npm run check` | Checks the data: dossiers (schema, ids, coordinates, viewpoints) and replays. |
 | `npm run build:folder` | Builds the website into `release/TheatreOfWar/`, which opens without the internet. |
-| `npm run check:battles` | Plays all 230 replays of that build and lists errors. Needs Playwright; about 40 minutes. |
+| `npm run check:battles` | Plays all 240 replays of that build and lists errors. Needs Playwright; about 40 minutes. |
 | `bash scripts/publish.sh "What changed"` | Checks, builds and publishes the website (needs write access to the repository). |
 
 The Blender and music tools are in `tools/` at the top of the repository, described in `TOOLS.md`. The commentator is recorded with `scripts/voice/`: `script.mjs`, `record.py`, `index.py`.
@@ -52,7 +52,7 @@ The Blender and music tools are in `tools/` at the top of the repository, descri
 | **Right / bottom sheet** | Battle dossier. On desktop it opens on the right; on phones it is a bottom sheet you can drag down to collapse. |
 | **Map** | Satellite imagery (NASA Blue Marble, sharpening to ~0.5 km per pixel as you zoom) over real relief, with Natural Earth coastlines, rivers and lakes. Historical borders are bold vector lines with tinted territories, and cross-fade between snapshots as the year changes. Battles are stars: the brighter and larger the star, the more major the battle. The score combines troops engaged, decisiveness, casualties and how widely the battle is documented (Wikipedia language editions). Catalogue entries are fainter stars. Animated frontlines for both World Wars. Campaign arcs appear when a war is selected. |
 | **Ground view** | The real landscape of the site: 24 × 24 km of Sentinel-2 satellite imagery (~23 m per pixel) draped over a ~94 m elevation model, with a 96 km horizon ring. Terrain is lit per pixel (no facets), a dense patch of real relief follows you, close ground is drawn with procedural grass, soil, litter and rock matched to the imagery, real grass blades move in the wind, trees are grown procedurally (branching trunks and leaf-card crowns, impostors in the distance) and cast sun shadows; depth of field focuses on what is at the centre of the view. Walk with WASD or arrow keys, drag to look, scroll to change height. The camera can never go below the ground. Imagery is modern (2016), so present-day towns and roads are visible. |
-| **Tactical replay** | A board-game diorama for 230 major battles. Terrain is built from the replay's features, and units are formations of miniature figures that move phase by phase. Physics run throughout: figures keep formation with springs and collide with each other. Ballistic arrows, ricochets, shells and volleys hit with impulses, and the fallen ragdoll. A director camera cuts between wide shots and close-ups of the heaviest fighting. Unit positions are schematic and follow the dossier; the fighting between phases is illustrative. |
+| **Tactical replay** | A board-game diorama for 240 major battles. Terrain is built from the replay's features, and units are formations of miniature figures that move phase by phase. Physics run throughout: figures keep formation with springs and collide with each other. Ballistic arrows, ricochets, shells and volleys hit with impulses, and the fallen ragdoll. A director camera cuts between wide shots and close-ups of the heaviest fighting. Unit positions are schematic and follow the dossier; the fighting between phases is illustrative. |
 | **Music and battle sound** | On the map there is music only. In a tactical replay, and on a battlefield in Ground View, battle sounds synthesised in code join it: steel on steel, shields, mail, arrow volleys and bowstrings, muskets, rifles and machine guns, cannon and shells, galloping cavalry, war cries and the din of the melee, each placed in stereo and distance from the simulation. With nothing selected, music of the era under the timeline cursor plays. When a battle is opened, the music turns to the cultures that fought it. Two sources alternate: free-licence period recordings (credited in *Sources & licence*), and original music composed live in the browser in the style of 16 traditions (chant, Byzantine, maqam, mehter, steppe, Norse, estampie, renaissance, baroque, fife-and-drum and others). |
 | **Sources & licence** | Bottom-right link: data sources and licence. |
 
@@ -136,7 +136,7 @@ Everything generated is already in `public/data/` and `src/data/generated/`, so 
 | Satellite basemap | `npm run data:satellite` | NASA Blue Marble Next Generation, June 2004 (public domain) |
 | Coastlines, lakes, rivers | `npm run data:geo` | Natural Earth 10m (public domain) |
 | Historical borders | `npm run data:borders` | Cliopatria, Seshat Global History Databank (CC BY 4.0), redrawn as described in the script (clone the repository and unzip `cliopatria.geojson` into `.cache/clio/`) |
-| Ground views (359 sites) | `npm run data:ground` | Sentinel-2 cloudless 2016 by EOX (CC BY 4.0) + Terrain Tiles |
+| Ground views (368 sites) | `npm run data:ground` | Sentinel-2 cloudless 2016 by EOX (CC BY 4.0) + Terrain Tiles |
 | Music recordings | `npm run data:music` | Internet Archive / Wikimedia Commons; licence checked per item |
 | Catalogue | `npm run data:catalog`, then `npm run data:sitelinks` | Wikidata (CC0) |
 | Pack into `public/data/` | `npm run data:pack` (or `node scripts/pack-assets.mjs audio` and so on) | — |

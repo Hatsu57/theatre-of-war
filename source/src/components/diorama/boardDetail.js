@@ -142,7 +142,7 @@ export function boardDetailMaterial(mat) {
         }
         if (aK > 0.0 && uWetG > 0.0) {
           // Rain-soaked ground: darker earth, puddles in ruts and hollows.
-          float pud = smoothstep(0.62, 0.72, aNoise(vBW.xz * 55.0)) * (1.0 - veg_or_one(diffuseColor.rgb));
+          float pud = smoothstep(0.7, 0.86, aNoise(vBW.xz * 48.0) * 0.62 + aNoise(vBW.xz * 131.0) * 0.26 + aNoise(vBW.xz * 340.0) * 0.12) * (1.0 - veg_or_one(diffuseColor.rgb));
           diffuseColor.rgb *= 1.0 - 0.18 * uWetG;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.11, 0.11), pud * 0.7 * uWetG);
         }

@@ -19,7 +19,7 @@ export function recordedWeather(battle) {
   const AFTER = /after the battle|afterwards|later|wrecked|on the retreat|retreating/;
   const upTo = clauses.filter((c) => !AFTER.test(c)).join(';');
   // Dust and sand storms are dry; a snowstorm is snow, not rain.
-  const strip = (t) => t.replace(/(dust|sand)[ -]?storms?/g, ' dust ').replace(/snow[ -]?storms?|blizzards?/g, ' snow ');
+  const strip = (t) => t.replace(/(dust|sand)[ -]?storms?|\bstorms? of (dust|sand)( and wind)?/g, ' dust ').replace(/\bbefore the nile flood/g, '').replace(/snow[ -]?storms?|blizzards?/g, ' snow ');
   const t = strip(text), d = strip(during), w = strip(upTo);
   const NOT = (w) => new RegExp(`\\b(no|not|without|little|never)\\b[^;,]{0,20}${w}`);
   const snow = /\bsnow|frozen|\bice\b|icy|frost/.test(t) && !NOT('snow').test(t);

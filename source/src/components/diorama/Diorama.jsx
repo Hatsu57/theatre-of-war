@@ -9,6 +9,7 @@ import { LabelLayout } from './labels.js';
 import { Html, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { figuresReady, loadFiguresFor } from './figureParts.js';
+import { isElephant, elephantReady, loadElephant, elephantMesh, riders, ELE_S } from './elephant.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import gsap from 'gsap';
 import { COLORS } from '../../data/eras.js';
@@ -55,10 +56,10 @@ const noRaycast = () => null;
 const SIDE_COLOR = { A: new THREE.Color(COLORS.sideA), B: new THREE.Color(COLORS.sideB) };
 const S = 1.25; // miniature scale factor
 // Bodies that take part in the crowd physics: mass (a horse and rider ≈ 3 men) and collision radius.
-const MASS = { inf: 1, arch: 1, cav: 3, crew: 1, gun: 30, tank: 40 };
-const RANK = { cav: 1, tank: 2 }, HALF = 0.0175; // half the length of a horse's back
-const RADIUS = { inf: 0.0062 * S, arch: 0.0062 * S, cav: 0.0105 * S, crew: 0.0055 * S, gun: 0.0125 * S, tank: 0.036 * S };
-const PHYS = new Set(['inf', 'arch', 'cav', 'crew', 'gun', 'tank']);
+const MASS = { inf: 1, arch: 1, cav: 3, crew: 1, gun: 30, tank: 40, ele: 16 };
+const RANK = { cav: 1, tank: 2, ele: 2 }, HALF = 0.0175; // half the length of a horse's back
+const RADIUS = { inf: 0.0062 * S, arch: 0.0062 * S, cav: 0.0105 * S, crew: 0.0055 * S, gun: 0.0125 * S, tank: 0.036 * S, ele: 0.021 * S };
+const PHYS = new Set(['inf', 'arch', 'cav', 'crew', 'gun', 'tank', 'ele']);
 const K_SLOT = 70; // formation spring stiffness (1/s²)
 const D_SLOT = 2 * Math.sqrt(K_SLOT) * 0.9; // just under critical damping
 const G = 2.2; // gravity in board units per second squared
@@ -148,7 +149,8 @@ export function unitLeader(label = '', battle, side) {
 }
 
 /** Figure type and formation for a unit kind. */
-function formationFor(kind, year) {
+function formationFor(kind, year, ele) {
+  if (ele) return { type: 'ele', cols: 5, rows: 1, dx: 0.074, dz: 0.09, jitter: 0.008 };
   const style = eraStyle(year);
   switch (kind) {
     case 'inf': return { type: 'inf', cols: 10, rows: style === 'modern' ? 2 : 3, dx: 0.017, dz: 0.017, jitter: style === 'modern' ? 0.008 : 0.002 };
@@ -185,12 +187,12 @@ function buildSim(replay, battle, mobile, guns) {
   const units = replay.units.map((un) => {
     const fleet = un.kind === 'ship' ? fleetOf(battle, un, mobile) : null;
     const plane = planeFor(un, battle), tied = plane && PLANES[plane].tied;
-    const f = fleet ? { type: 'ship', cols: fleet.ships.length, rows: 1, dx: 0.075, dz: 0.1, jitter: 0 } : plane && !tied ? { type: 'plane', cols: PLANES[plane].n, rows: 1, dx: 0.1, dz: 0.1, jitter: 0 } : formationFor(un.kind, year);
+    const f = fleet ? { type: 'ship', cols: fleet.ships.length, rows: 1, dx: 0.075, dz: 0.1, jitter: 0 } : plane && !tied ? { type: 'plane', cols: PLANES[plane].n, rows: 1, dx: 0.1, dz: 0.1, jitter: 0 } : formationFor(un.kind, year, isElephant(un) && elephantReady());
     const figs = [];
     const add = (type, ox, oz, more) => figs.push({
       type, ox, oz, jx: (rnd() - 0.5) * f.jitter, jz: (rnd() - 0.5) * f.jitter,
       sx: (rnd() - 0.5) * 2, sz: rnd(), yaw: (rnd() - 0.5) * 0.5, ph: rnd() * 6.28,
-      alive: true, sink: 0, hp: type === 'ship' ? 6 : type === 'tank' ? 2 : type === 'fort' ? 1e9 : 1,
+      alive: true, sink: 0, hp: type === 'ship' ? 6 : type === 'ele' ? 7 : type === 'tank' ? 2 : type === 'fort' ? 1e9 : 1,
       wx: 0, wy: 0, wz: 0,
       // Rigid-body state: px/pz position, vx/vz velocity (formation spring + collisions), rb = ragdoll.
       px: null, pz: null, vx: 0, vz: 0, rb: null,
@@ -207,6 +209,7 @@ function buildSim(replay, battle, mobile, guns) {
       });
     } else for (let r = 0; r < f.rows; r++) for (let c = 0; c < f.cols; c++) {
       add(f.type, (c - (f.cols - 1) / 2) * f.dx * S, -(r * f.dz) * S);
+      if (f.type === 'ele') { const mount = figs[figs.length - 1]; for (const m of riders()) add(m.type, mount.ox, mount.oz, { mount, seat: m.at, turn: m.turn, role: m.role }); }
     }
     if (tied) add('plane', 0, 0); // the balloon over its ground party
     return {
@@ -216,6 +219,7 @@ function buildSim(replay, battle, mobile, guns) {
       deadCap: 0.5, label: null,
       // Mounted archers (Seljuk, Mongol, Cuman, Hun...) shoot from the saddle instead of closing.
       horseArch: un.kind === 'cav' && /archer/i.test(un.label || ''),
+      ele: f.type === 'ele', // the archers in the towers shoot; the beast itself treads and throws
     };
   });
   // Initial facing: towards the enemy centroid.
@@ -275,7 +279,7 @@ function BoardGround({ replay, battle, heightFn, isMobile }) {
     let live = true;
     if (naval) { detail.uAOn.value = 0; return undefined; }
     loadPbrSet('aerial', Math.min(texSize, isMobile ? 1024 : 2048), 8).then((set) => {
-      if (live) { applyBoardDetail(detail, set, replay.scaleKm || 4, R * 2); const w = recordedWeather(battle); boardGroundFx(detail, battle, { arid: boardClimate(battle).arid, wet: w.wet, snow: w.snow }); }
+      if (live) { applyBoardDetail(detail, set, replay.scaleKm || 4, R * 2); const w = recordedWeather(battle); const k = boardClimate(battle); boardGroundFx(detail, battle, { arid: k.steppe ? 0.5 : k.arid, wet: w.wet, snow: w.snow }); }
     }).catch(() => {});
     return () => { live = false; };
   }, [detail, naval, texSize, isMobile, replay.scaleKm, battle]);
@@ -401,11 +405,11 @@ function Scenery({ replay, battle, heightFn, isMobile }) {
 }
 
 const wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
-const PER_SIDE = new Set(['inf', 'arch', 'cav', 'crew', 'gun', 'tank']); // each army has its own men and machines
+const PER_SIDE = new Set(['inf', 'arch', 'cav', 'crew', 'gun', 'tank', 'ele']); // each army has its own men and machines
 // Foot and horse are drawn per side in that army's own kit; machines and forts are shared.
 const WRECK_C = new THREE.Color('#1d1a18');
 const KIT_TYPES = new Set(['inf', 'arch', 'cav', 'crew']);
-const MESHES = ['infA', 'infB', 'archA', 'archB', 'cavA', 'cavB', 'crewA', 'crewB', ...['A', 'B'].flatMap((s) => [0, 1, 2].flatMap((i) => ['', 'm', 'r'].map((k) => `gun${s}${i}${k}`))), 'tankA0', 'tankA1', 'tankA2', 'tankA3', 'tankB0', 'tankB1', 'tankB2', 'tankB3', 'fort']; // up to four models of tank a side
+const MESHES = ['infA', 'infB', 'archA', 'archB', 'cavA', 'cavB', 'crewA', 'crewB', ...['A', 'B'].flatMap((s) => [0, 1, 2].flatMap((i) => ['', 'm', 'r'].map((k) => `gun${s}${i}${k}`))), 'tankA0', 'tankA1', 'tankA2', 'tankA3', 'tankB0', 'tankB1', 'tankB2', 'tankB3', 'eleA', 'eleB', 'fort']; // up to four models of tank a side
 const meshKey = (type, side) => (PER_SIDE.has(type) ? type + side : type);
 const MACHINE = machineMaterialParams();
 const G1 = new THREE.Matrix4(), G2 = new THREE.Matrix4(), GV = new THREE.Vector3(), GX = new THREE.Vector3(), GY = new THREE.Vector3(), GZ = new THREE.Vector3(), GN = new THREE.Vector3();
@@ -502,6 +506,8 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
     return out;
   }, [sim, battle, counts, geos, isMobile]);
   useEffect(() => () => Object.values(sets).forEach((st) => st.dispose()), [sets]);
+  const herds = useMemo(() => Object.fromEntries(['A', 'B'].filter((s) => counts['ele' + s]).map((s) => ['ele' + s, elephantMesh(counts['ele' + s], { level: isMobile ? 1 : 0, dye: (battle.id.length + (s === 'B')) % 4 })])), [counts, battle, isMobile]);
+  useEffect(() => { Object.assign(meshRefs.current, herds); return () => Object.values(herds).forEach((m) => m.userData.dispose()); }, [herds]);
   // The fleets: each ship of its own class, livery and flag (shipyard.js, fleets.js), in its formation.
   const fine = useStore((st) => gfxNumbers(st.gfx).effects > 0) && !isMobile; // Low draws lighter hulls
   const ships = useMemo(() => {
@@ -686,6 +692,9 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
     if (dead + 1 > u.figs.length * u.deadCap && u.f.type !== 'ship') return;
     if (f.type === 'ship') { f.alive = false; f.sink = 0.001; return; }
     if (f.type === 'fort' || f.type === 'plane') return;
+    if (f.type === 'ele' && (f.hp -= 1) > 0) { // it takes many wounds to bring one down; meanwhile its riders fall
+      f.angry = sim.time; const men = u.figs.filter((m) => m.mount === f && m.alive); if (men.length && Math.random() < 0.45) kill(u, men[Math.floor(Math.random() * men.length)], imp); return;
+    }
     f.abd = 0; if (f.drop) { if (f.drop.gone) f.canopy = { x: f.wx, y: f.wy, z: f.wz, t: sim.time, yaw: f.drop.yaw }; f.drop = null; }
     if (f.type === 'gun' && !(imp?.y > 0.1)) { const men = liveFigs(u).filter((m) => m.type === 'crew'); if (men.length) kill(u, men[Math.floor(Math.random() * men.length)], imp); return; } // bullets and blades take the gunners, not the gun
     f.alive = false;
@@ -716,6 +725,11 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
         tilt: 0.05, tv: 2 + sp * 40 + Math.random() * 2, roll: (Math.random() - 0.5) * 0.6, spin: (Math.random() - 0.5) * (iy > 0.05 ? 12 : 2), yaw: 0, rest: false,
       };
       heat(f.wx, f.wy, f.wz, 0.6);
+      if (f.type === 'ele') { // over on his side, tower and men with him
+        Object.assign(f.rb, { vx: f.vx, vz: f.vz, vy: 0, tv: 0.9, roll: Math.random() < 0.5 ? -1 : 1, spin: 0, yaw: 0, dir: f.yawW || 0 }); sfx('elephant', f.wx, f.wy, f.wz);
+        const sx = Math.cos(f.yawW || 0) * -f.rb.roll, sz = -Math.sin(f.yawW || 0) * -f.rb.roll;
+        for (const m of u.figs) if (m.mount === f && m.alive) { m.alive = false; const cs = Math.cos(m.yawW || 0), sn = Math.sin(m.yawW || 0), k = 2.2 + Math.random(); m.tr.hit = [(sx * cs - sz * sn) * k, 0.6, (sx * sn + sz * cs) * k]; m.tr.gx = m.tr.gz = 0; m.rb = { man: true, x: m.wx + sx * 0.03, y: m.wy, z: m.wz + sz * 0.03, vy: 0, yaw: m.yawW || 0, tilt: 1.2 }; }
+      }
       return;
     }
     if (f.type === 'tank') {
@@ -749,7 +763,7 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
     }
   };
   const fire = (u, target, weapon) => {
-    const src = liveFigs(u);
+    const src = u.ele ? liveFigs(u).filter((f) => f.type === 'arch') : liveFigs(u);
     if (!src.length) return;
     const tFigs = liveFigs(target);
     const aim = tFigs.length ? tFigs[Math.floor(Math.random() * tFigs.length)] : null;
@@ -766,7 +780,7 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
       const ex = tx + (Math.random() - 0.5) * spread, ez = tz + (Math.random() - 0.5) * spread;
       const ey = (weapon === 'broadside' ? ty + 0.008 : groundAt(ex, ez));
       const dist = Math.hypot(ex - sx, ez - sz);
-      const t = weapon === 'arrow' ? 1.1 + dist * 0.5 : weapon === 'shell' ? 1.6 + dist * 0.6 : weapon === 'tank' ? 0.18 + dist * 0.25 : weapon === 'broadside' ? (big ? 0.8 + dist * 0.6 : 0.35 + dist * 0.4) : 0.55 + dist * 0.55;
+      const t = weapon === 'arrow' ? Math.max(0.3, Math.min(1.1 + dist * 0.5, Math.sqrt((1.7 * dist) / G))) : weapon === 'shell' ? 1.6 + dist * 0.6 : weapon === 'tank' ? 0.18 + dist * 0.25 : weapon === 'broadside' ? (big ? 0.8 + dist * 0.6 : 0.35 + dist * 0.4) : 0.55 + dist * 0.55;
       const vx = (ex - sx) / t, vz = (ez - sz) / t, vy = (ey - sy + 0.5 * G * t * t) / t;
       sim.projectiles.push({ kind: weapon, x: sx, y: sy, z: sz, vx, vy, vz, side: u.side, bounces: 0, stuck: 0, age: 0 });
       if (from && weapon !== 'arrow') {
@@ -869,6 +883,15 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
    * since his last shot, how far he has fallen).
    */
   const place = (set, m, f, u, M4, dt, visible = true) => {
+    if (f.type === 'ele') {
+      // his gait from the way he goes; trunk up and ears out when he fights or is hurt
+      const v = f.rb ? 0 : Math.hypot(f.vx || 0, f.vz || 0), pace = f.alive ? Math.min(1.6, v / 0.05) : 0, T = sim.time, wild = f.alive && (u.meleeT > 0 || u.broken > 0.5 || T - (f.angry ?? -99) < 3) ? 1 : 0, { gait, mood } = m.userData;
+      f.loc = (f.loc || 0) + ((pace < 0.12 ? 0 : pace) - (f.loc || 0)) * Math.min(1, dt * 3); f.gp = (f.gp ?? f.ph) + ((dt * Math.max(v, f.loc > 0.05 ? 0.02 : 0)) / (2.5 * ELE_S * S)) * 6.2832;
+      f.wild = (f.wild || 0) + (wild - (f.wild || 0)) * Math.min(1, dt * 2); const throws = f.wild * (0.55 + 0.45 * Math.sin(T * 2.3 + f.ph * 3));
+      gait.setXYZW(f.index, f.gp, f.loc, T, f.ph / 6.28); mood.setXYZW(f.index, throws, f.rb ? Math.min(1, f.rb.tilt / 1.4) : 0, f.wild, 0); gait.needsUpdate = mood.needsUpdate = true;
+      if (wild && u.hidden < 0.5 && Math.random() < dt * 0.16) sfx('elephant', f.wx, f.wy, f.wz);
+      m.setMatrixAt(f.index, visible ? M4 : G1.makeScale(0, 0, 0)); (f.M4 ||= new THREE.Matrix4()).copy(M4); return;
+    }
     if (!set) { m.setMatrixAt(f.index, M4); return; }
     if (!visible || !f.tr) return;
     const time = sim.time;
@@ -889,7 +912,7 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
     if (f.role) aimT = f.work ? 1 : 0;
     else if (f.alive && u.duel && !f.foe && st !== STYLE.bow) aimT = front && f.hold ? 1 : 0; // the next rank, weapons ready
     else if (phaseRef.current > 0 && f.alive && !f.abd && u.enemy && u.hidden < 0.5 && u.broken < 0.5) {
-      if (st === STYLE.bow) aimT = d < 0.7 && !u.moving ? (time - (f.relT || -9) < 0.45 ? 0 : 1) : 0;
+      if (st === STYLE.bow) aimT = d < 0.7 && (!u.moving || f.mount) ? (time - (f.relT || -9) < 0.45 ? 0 : 1) : 0;
       else if (st === STYLE.musket || st === STYLE.rifle) aimT = d < (st === STYLE.rifle ? 0.45 : 0.36) && !u.moving && front ? 1 : 0;
       else if (st === STYLE.pike) aimT = (d < 0.3 || u.meleeT > 0) && front ? 1 : 0;
       else if (st === STYLE.lance || st === STYLE.sabre) aimT = u.moving && d < 0.55 ? 1 : 0;
@@ -1106,6 +1129,12 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
         const set = setsRef.current[f.mesh];
         const m = set ? null : meshRefs.current[f.mesh];
         if (!set && (!m || f.index === undefined)) continue;
+        // In the tower or on the neck: he goes where the beast goes. Placed before him in the list, it has moved already.
+        if (f.mount && !f.rb) {
+          if (!f.mount.M4) continue;
+          const b = f.mount; GV.set(f.seat[0] * ELE_S, f.seat[1] * ELE_S, f.seat[2] * ELE_S).applyMatrix4(b.M4); f.wx = GV.x; f.wy = GV.y; f.wz = GV.z; f.wallH = 1; f.vx = f.vz = 0; f.px = null;
+          f.yawW = (b.yawW || 0) - f.turn; tmpM.compose(GV, tmpQ.setFromAxisAngle(UPV, f.yawW), tmpS.setScalar(scale)); place(set, m, f, u, tmpM, dt, scale > 0 && f.alive); continue;
+        }
         // A man who has pulled the trigger this frame: muzzle flash, smoke, recoil.
         if (f.fireAt && time >= f.fireAt) { f.fireAt = 0; if (f.alive && u.hidden < 0.5) muzzle(u, f); }
         // Formation offset in the unit's frame (+z forward), rotated to the world.
@@ -1118,7 +1147,7 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
         let turn = f.turn || 0, stay = f.type === 'gun' || f.type === 'crew';
         if (f.type === 'gun') { // guns are not carried off in a rout: they stay where they were served
           if (u.broken > 0.3) { f.left ||= { x: f.px ?? wx, z: f.pz ?? wz, facing: u.facing }; wx = f.left.x; wz = f.left.z; } else { f.left = null; wx = ux + f.ox * cs; wz = uz + f.ox * sn; }
-        } else if (f.role) {
+        } else if (f.piece) {
           // Serving the piece: after a shot the man with the rammer steps to the muzzle, sponges and rams.
           const p = f.piece, t = time - p.shotT; f.work = 0;
           if (f.role === 'ram' && p.alive && u.broken < 0.3 && t > 1.1 && t < 3.9 && !u.moving) {
@@ -1145,7 +1174,7 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
         if (f.foe && f.alive) { if (f.tx != null) { wx = f.tx; wz = f.tz; } } else if (u.adv && f.type !== 'gun' && !f.wallH) { wx += u.adv[0]; wz += u.adv[1]; }
         if (f.type !== 'ship') { const L = R * 0.984; wx = wx > L ? L : wx < -L ? -L : wx; wz = wz > L ? L : wz < -L ? -L : wz; } // nobody beyond the board's rim
         // A halted formation astride a bank closes up on the dry side; on the march men wade across.
-        if ((f.type === 'inf' || f.type === 'arch' || f.type === 'cav' || f.type === 'tank') && f.alive && !u.boats && !f.wallH && !f.foe) {
+        if ((f.type === 'inf' || f.type === 'arch' || f.type === 'cav' || f.type === 'tank' || f.type === 'ele') && f.alive && !u.boats && !f.wallH && !f.foe) {
           const dry = (k) => groundAt(wx + (ux - wx) * k, wz + (uz - wz) * k) > waterY + 0.0006, top = f.type === 'tank' ? 0.4 : f.type === 'cav' ? 0.7 : 0.92;
           if (f.shy == null) { f.shy = 0; if (u.onDry) while (f.shy < top && !dry(f.shy)) f.shy = Math.min(top, f.shy + 0.1); } // the scene opens with him in place
           const k0 = f.shy;
@@ -1180,25 +1209,25 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
               rb.vx *= fr; rb.vz *= fr;
             }
             // Inverted pendulum about the feet: gravity accelerates the topple, the ground stops it.
-            rb.tv += 110 * Math.sin(rb.tilt) * dt;
+            const big = f.type === 'ele', lie = big ? 1.36 : 1.5; rb.tv += (big ? 14 : 110) * Math.sin(rb.tilt) * dt;
             rb.tilt += rb.tv * dt;
-            if (rb.tilt >= 1.5) { rb.tilt = 1.5; rb.tv = Math.abs(rb.tv) > 1.5 ? -rb.tv * 0.22 : 0; }
+            if (rb.tilt >= lie) { rb.tilt = lie; rb.tv = Math.abs(rb.tv) > 1.5 && !big ? -rb.tv * 0.22 : 0; }
             rb.yaw += rb.spin * dt; rb.spin *= Math.max(0, 1 - dt * 3);
-            if (rb.vy === 0 && Math.hypot(rb.vx, rb.vz) < 0.002 && rb.tilt >= 1.49 && Math.abs(rb.tv) < 0.05) rb.rest = true;
+            if (rb.vy === 0 && Math.hypot(rb.vx, rb.vz) < 0.002 && rb.tilt >= lie - 0.01 && Math.abs(rb.tv) < 0.05) rb.rest = true;
           }
           f.wx = rb.x; f.wy = rb.y; f.wz = rb.z;
           // A horse goes down on its side; a man pitches over about his feet.
-          if (f.type === 'cav') tmpE.set(0, rb.dir + rb.yaw, (rb.roll >= 0 ? 1 : -1) * rb.tilt, 'YXZ');
+          if (f.type === 'cav' || f.type === 'ele') tmpE.set(0, rb.dir + rb.yaw, (rb.roll >= 0 ? 1 : -1) * rb.tilt, 'YXZ');
           else tmpE.set(rb.tilt, rb.dir + rb.yaw, rb.roll * Math.min(1, rb.tilt), 'YXZ');
           tmpQ.setFromEuler(tmpE);
-          if (set && rb.tilt > 0.6) {
+          if ((set || f.type === 'ele') && rb.tilt > 0.6) {
             // Lying bodies settle onto the slope of the ground under them.
             const e = 0.006, k = Math.min(1, (rb.tilt - 0.6) / 0.9);
             upN.set(groundAt(rb.x - e, rb.z) - groundAt(rb.x + e, rb.z), 2 * e, groundAt(rb.x, rb.z - e) - groundAt(rb.x, rb.z + e)).normalize();
             alignQ.setFromUnitVectors(UPV, upN);
             tmpQ.premultiply(alignQ.slerp(QI, 1 - k));
           }
-          tmpM.compose(tmpV.set(rb.x, rb.y + 0.0008, rb.z), tmpQ, tmpS.setScalar(S));
+          tmpM.compose(tmpV.set(rb.x, rb.y + (f.type === 'ele' ? Math.sin(rb.tilt) * 0.62 * ELE_S * S : 0.0008), rb.z), tmpQ, tmpS.setScalar(S));
           place(set, m, f, u, tmpM, dt);
           continue;
         }
@@ -1236,10 +1265,10 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
         let s = f.alive || wreck || f.sink > 0 ? scale : 0;
         if (f.sink > 0 && f.sink < 1) f.sink = Math.min(1, f.sink + dt * 0.15);
         if (f.sink >= 1) s = 0;
-        const bob = u.moving && f.type !== 'ship' && f.type !== 'fort' && f.type !== 'gun' ? Math.abs(Math.sin(time * (f.type === 'cav' ? 14 : 9) + f.ph)) * (f.type === 'cav' ? 0.003 : 0.0018) : 0;
+        const bob = u.moving && f.type !== 'ship' && f.type !== 'fort' && f.type !== 'gun' && f.type !== 'ele' ? Math.abs(Math.sin(time * (f.type === 'cav' ? 14 : 9) + f.ph)) * (f.type === 'cav' ? 0.003 : 0.0018) : 0;
         const yaw = ride !== null ? sea.yaw + f.yaw * 0.4 : wreck ? wreck.facing + wreck.yaw : f.left ? f.left.facing : u.facing - (u.broken > 0.3 ? 0 : turn) + (f.type === 'gun' ? 0 : f.yaw * (u.broken > 0 ? 3 * u.broken : 0.15));
         // Lean into the push: bodies shoved backwards tilt, chargers lean forward.
-        const lean = f.type === 'gun' ? 0 : f.type === 'tank' ? THREE.MathUtils.clamp((f.vx * Math.sin(u.facing) - f.vz * Math.cos(u.facing)) * 0.25, -0.035, 0.035) : PHYS.has(f.type) ? THREE.MathUtils.clamp((f.vx * Math.sin(u.facing) - f.vz * Math.cos(u.facing)) * 2.2, -0.35, 0.35) : 0;
+        const lean = f.type === 'gun' ? 0 : f.type === 'tank' || f.type === 'ele' ? THREE.MathUtils.clamp((f.vx * Math.sin(u.facing) - f.vz * Math.cos(u.facing)) * 0.25, -0.035, 0.035) : PHYS.has(f.type) ? THREE.MathUtils.clamp((f.vx * Math.sin(u.facing) - f.vz * Math.cos(u.facing)) * 2.2, -0.35, 0.35) : 0;
         const rr = f.type === 'cav' && f.alive ? time - (f.rearT ?? -99) : 9; if (f.tr) f.tr.rear = rr < 1.3 ? sm(0, 0.3, rr) * (1 - sm(0.75, 1.3, rr)) : 0;
         if (rr < 1.3) wy += Math.sin(0.62 * f.tr.rear) * 0.55 * MAN; // up on his hind legs
         tmpE.set(f.sink * 0.5 + lean - (rr < 1.3 ? 0.62 * f.tr.rear : 0), Math.PI - yaw, f.type === 'ship' ? Math.sin(time * 1.1 + f.ph) * 0.03 + f.sink * 0.6 : wreck ? wreck.roll : 0, 'YXZ');
@@ -1343,7 +1372,7 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
           else if (k === 'art' && d < 1.4 && !enemyShips) { u.cool = fireGun(u, en) ? (sim.year > 1880 ? 0.7 : 1.3) + Math.random() * 0.9 : 0.3; }
           else if (k === 'armor' && d < 0.8) { fire(u, en, 'tank'); u.cool = 1.1 + Math.random() * 0.8; }
           else if (k === 'fort' && d < 0.7) { fire(u, en, sim.year >= 1450 ? 'ball' : 'arrow'); u.cool = 2 + Math.random(); }
-          else if (k === 'cav' && u.horseArch && d < 0.65 && d >= 0.13 && !enemyShips && en.kind !== 'fort') { fire(u, en, 'arrow'); u.cool = 1.2 + Math.random() * 0.6; }
+          else if (k === 'cav' && (u.ele ? u.f.type === 'ele' : u.horseArch) && d < 0.65 && d >= (u.ele ? 0 : 0.13) && !enemyShips && en.kind !== 'fort') { fire(u, en, 'arrow'); u.cool = 1.2 + Math.random() * 0.6; }
           else if (k === 'arch' && d < 0.65) {
             if (sim.year < 1500) { fire(u, en, 'arrow'); u.cool = 1.4 + Math.random() * 0.6; } else { volley(u, en); u.cool = 2 + Math.random(); }
           } else if ((k === 'inf' || k === 'air') && style !== 'ancient' && d < 0.32 && !enemyShips) { volley(u, en); u.cool = (style === 'modern' ? 0.8 : 2.4) + Math.random(); }
@@ -1358,7 +1387,7 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
           if (Math.random() < dt * 0.22) { t.burn = 1; t.hp -= 2; heat(t.px, waterY, t.pz, 2); if (t.hp <= 0) kill(en, t); }
         }
         // Hooves: the drumming of a cavalry charge as it closes, before the lines meet.
-        if (k === 'cav' && u.moving && d < 0.75 && d >= 0.13 && en.kind !== 'ship') {
+        if (k === 'cav' && !u.ele && u.moving && d < 0.75 && d >= 0.13 && en.kind !== 'ship') {
           u.hoofT = (u.hoofT || 0) - dt;
           if (u.hoofT <= 0) { const lf = liveFigs(u); if (lf.length) sfx('hooves', lf[0].wx, lf[0].wy, lf[0].wz, Math.min(6, lf.length)); u.hoofT = 0.85; }
         } else if (k !== 'cav' || d >= 0.75) u.hoofT = 0;
@@ -1378,7 +1407,7 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
         // Melee when formations touch.
         if ((k === 'inf' || k === 'cav' || k === 'arch' || k === 'air') && d < 0.13 && en.kind !== 'ship' && en.kind !== 'fort') {
           u.meleeT += dt;
-          const duel = DUEL.has(en.kind) && !u.manned && !en.manned && en.hidden < 0.3; if (duel && !blows.some(([a, b]) => a === en && b === u)) blows.push([u, en]);
+          const duel = DUEL.has(en.kind) && !u.ele && !en.ele && !u.manned && !en.manned && en.hidden < 0.3; if (duel && !blows.some(([a, b]) => a === en && b === u)) blows.push([u, en]);
           const mx = (bx(u.x) + bx(en.x)) / 2, mz = (bz(u.y) + bz(en.y)) / 2;
           if (Math.random() < dt * (duel ? 6 : 14)) {
             const jx = mx + (Math.random() - 0.5) * 0.1, jz = mz + (Math.random() - 0.5) * 0.1;
@@ -1388,9 +1417,9 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
           heat(mx, groundAt(mx, mz), mz, dt * 6);
           if (!duel && Math.random() < dt * (k === 'cav' ? 1.6 : 1.0)) {
             const t = liveFigs(en);
-            if (t.length) { const dxm = bx(en.x) - bx(u.x), dzm = bz(en.y) - bz(u.y), dm = Math.hypot(dxm, dzm) || 1; kill(en, t[Math.floor(Math.random() * t.length)], { x: (dxm / dm) * (k === 'cav' ? 0.22 : 0.08), z: (dzm / dm) * (k === 'cav' ? 0.22 : 0.08), y: k === 'cav' ? 0.05 : 0 }); }
+            if (t.length) { const dxm = bx(en.x) - bx(u.x), dzm = bz(en.y) - bz(u.y), dm = Math.hypot(dxm, dzm) || 1; kill(en, t[Math.floor(Math.random() * t.length)], { x: (dxm / dm) * (k === 'cav' ? 0.22 : 0.08), z: (dzm / dm) * (k === 'cav' ? 0.22 : 0.08), y: u.ele ? 0.22 : k === 'cav' ? 0.05 : 0 }); }
           }
-          if (u.meleeT < dt * 1.5 && k === 'cav') sfx('charge', mx, groundAt(mx, mz), mz);
+          if (u.meleeT < dt * 1.5 && k === 'cav') sfx(u.ele ? 'elephant' : 'charge', mx, groundAt(mx, mz), mz);
           if (u.meleeT < dt * 1.5) sfx('shout', bx(u.x), groundAt(bx(u.x), bz(u.y)), bz(u.y), u.side);
           if (!duel) sfx('melee', mx, groundAt(mx, mz), mz, k === 'cav' ? 3 : 2);
         }
@@ -1572,12 +1601,13 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
   });
 
   return (
-    <group ref={rootRef}>
-      {MESHES.map((t) => counts[t] > 0 && !sets[t] && (
+    <group ref={rootRef} name="board">
+      {MESHES.map((t) => counts[t] > 0 && !sets[t] && !herds[t] && (
         <instancedMesh key={t} ref={(m) => { if (m) meshRefs.current[t] = m; }} args={[geos[t], null, counts[t]]} castShadow frustumCulled={false} raycast={noRaycast}>
           <meshStandardMaterial vertexColors roughness={/^(tank|gun)/.test(t) ? 0.62 : 0.75} metalness={/^(tank|gun)/.test(t) ? 0.25 : 0.05} {...(t === 'fort' ? { onBeforeCompile: clothOnly, customProgramCacheKey: clothKey } : /^(tank|gun)/.test(t) ? MACHINE : {})} />
         </instancedMesh>
       ))}
+      {Object.entries(herds).map(([k, m]) => <primitive key={k} object={m} />)}
       {craft && craft.objects.map((o, i) => <primitive key={`craft-${i}`} object={o} />)}
       {ships && ships.objects.map((o, i) => <primitive key={`ship-${i}`} object={o} />)}
       {Object.entries(sets).map(([t, st]) => st.objects.map((o, i) => <primitive key={`soldiers-${t}-${i}`} object={o} />))}
@@ -1610,7 +1640,7 @@ function UnitCard({ u, battle }) {
   const leader = unitLeader(u.un.label, battle, u.side);
   const chiefs = battle?.commanders?.[side] || [];
   const total = u.figs.length, alive = u.figs.filter((f) => f.alive).length;
-  const kind = u.plane ? (u.plane === 'balloon' ? 'Observation balloon' : 'Aircraft') : u.kind === 'cav' && u.horseArch ? 'Horse archers' : KIND_NAME[u.kind] || u.kind;
+  const kind = u.plane ? (u.plane === 'balloon' ? 'Observation balloon' : 'Aircraft') : u.ele ? 'War elephants with archers in towers' : u.kind === 'cav' && u.horseArch ? 'Horse archers' : KIND_NAME[u.kind] || u.kind;
   const status = u.hidden > 0.5 ? 'Off the field' : u.broken > 0.5 ? 'Broken — falling back' : u.meleeT > 0 ? 'In hand-to-hand fighting' : u.moving ? 'On the move' : u.cool < 0.5 && u.enemyDist < 0.7 ? 'Engaging at range' : 'Holding position';
   const force = battle?.forces?.[side];
   const fmt = (r) => (Array.isArray(r) ? (r[0] === r[1] ? r[0].toLocaleString() : `${r[0].toLocaleString()}–${r[1].toLocaleString()}`) : null);
@@ -1625,7 +1655,7 @@ function UnitCard({ u, battle }) {
       <div className="mt-1 flex items-center gap-2"><span className="text-white/50">Strength in replay</span>
         <div className="h-1.5 flex-1 rounded bg-white/15"><div className="h-full rounded" style={{ width: `${Math.round((alive / total) * 100)}%`, background: COLORS[side] }} /></div>
         <span>{Math.round((alive / total) * 100)}%</span></div>
-      {fmt(force) && <div className="mt-1 text-[10px] text-white/55">Whole army (sources): {fmt(force)} men</div>}
+      {fmt(force) && <div className="mt-1 text-[10px] text-white/55">Whole army (sources): {fmt(force)} {battle.forces.unit || 'men'}</div>}
     </div>
   );
 }
@@ -1686,8 +1716,9 @@ function featureLabelPos(f, heightFn) {
 /** The full diorama, positioned by the parent at the battle's place on the map. */
 export default function Diorama(props) {
   // The soldiers' and horses' models come first; the board opens once they are in (or known missing).
-  const [ready, setReady] = useState(() => figuresReady(props.battle.year));
-  useEffect(() => { let on = true; if (!ready) loadFiguresFor(props.battle.year).then(() => on && setReady(true)); return () => { on = false; }; }, [ready, props.battle.year]);
+  const herd = props.replay.units.some(isElephant);
+  const [ready, setReady] = useState(() => figuresReady(props.battle.year) && (!herd || elephantReady()));
+  useEffect(() => { let on = true; if (!ready) Promise.all([loadFiguresFor(props.battle.year), herd ? loadElephant() : true]).then(() => on && setReady(true)); return () => { on = false; }; }, [ready, herd, props.battle.year]);
   return ready ? <DioramaBoard {...props} /> : null;
 }
 
