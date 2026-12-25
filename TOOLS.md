@@ -23,6 +23,22 @@
 
 They run only when somebody with access to this repository presses the button, and change nothing in it.
 
+### What the soldiers' scripts do
+
+`tools/blender/run.sh soldiers fig out` writes `figures.js`, `uniforms.js` and `helms.js`, the three files with every part a soldier can wear.
+
+| Script | What it makes |
+|---|---|
+| `figures_body.py` | The body, hands and weights of the skeleton, from MakeHuman. |
+| `figures_wear.py` | Garments draped on the body by Blender's cloth solver: tunics, coats, uniforms, greatcoats, mail, trousers. Slow, so the results are kept in `fig`. |
+| `figures_uniform.py` | Skirts and tails of coats. |
+| `figures_hats.py`, `figures_headgear.py`, `figures_helms.py` | Janissary headgear; hats and helmets from 1700; helmets, hoods, hats, collars and neckcloths before 1700. |
+| `figures_shoes.py`, `figures_plate.py` | Shoes, boots, gaiters, puttees and leg windings; plate armour. |
+| `figures_folds.py`, `folds_map.py` | The map of folds and seams all cloth shares (`cloth-folds.js`). |
+| `figures_pack.py` | Everything at four levels of detail, checked against the body and packed for the website. |
+
+The mix of clothes and helmets in an army is a reconstruction in the manner of its time, not a count from a source.
+
 ## Blender MCP on your own computer
 
 With it, Claude builds and changes things in the Blender window you have open.
