@@ -54,7 +54,6 @@ OPEN, FJ = {}, {}  # the hand before it closes, and its finger joints: for the s
 for sd, s in (('l', 1), ('r', -1)):
     j = lambda n, k=0: J[f'{n}_{sd}'][k]
     acc([f'upperarm_{sd}'], seg(P, j('upperarm'), j('lowerarm'), ax([.112, .796, 0], s), ax(PV['el'], s)))
-    acc([f'lowerarm_{sd}'], seg(P, j('lowerarm'), j('hand'), ax(PV['el'], s), ax(PV['wr'], s)))
     acc([f'thigh_{sd}'], seg(P, j('thigh'), j('calf'), ax(PV['th'], s), ax(PV['kn'], s)))
     acc([f'calf_{sd}'], seg(P, j('calf'), j('foot'), ax(PV['kn'], s), ax(PV['an'], s)))
     f0 = j('foot'); d = J[f'ball_{sd}'][1] - f0; a = math.atan2(d[0], d[2]) - s * 0.12; R = rodr(np.array([0, 1, 0]), -a)
@@ -65,6 +64,13 @@ for sd, s in (('l', 1), ('r', -1)):
     F = np.stack([np.cross([0, -1, 0], [0, 0, 1]), [0, -1, 0], [0, 0, 1]], 1).astype(float); R = F @ np.linalg.inv(E)
     off = ax(PV['wr'], s) + np.array([s * 0.013, 0.013, 0.0])
     m = lambda p: (p - wr) @ R.T + off
+    # The forearm turns along with the hand, as the two bones of a real one do: nothing at the elbow, all of it at the
+    # wrist (turned at the wrist alone, the skin there would be wrung like a wet cloth); and it runs out to where the hand begins.
+    el, wt = ax(PV['el'], s), ax(PV['wr'], s); q = seg(P, j('lowerarm'), wr, el, wt); Lf = np.linalg.norm(wt - el); a = (wt - el) / Lf; D = R @ rot(wr - j('lowerarm'), wt - el).T
+    w4 = math.sqrt(max(1e-9, 1 + np.trace(D))) / 2; tw = 2 * math.atan2(np.array([D[2, 1] - D[1, 2], D[0, 2] - D[2, 0], D[1, 0] - D[0, 1]]) @ a / (4 * w4), w4)
+    r = q - el; t = np.clip(r @ a / Lf, 0, 1); al = tw * (lambda x: x * x * (3 - 2 * x))(np.clip((t - .12) / .80, 0, 1)); rp = r - np.outer(r @ a, a)
+    q = el + np.outer(r @ a, a) + rp * np.cos(al)[:, None] + np.cross(a, rp) * np.sin(al)[:, None] + (off - wt) * (lambda x: x * x * (3 - 2 * x))(np.clip((t - .15) / .80, 0, 1))[:, None]
+    print('forearm', sd, 'turned by', round(math.degrees(tw)), 'degrees'); acc([f'lowerarm_{sd}'], q)
     acc([f'hand_{sd}'], m(P)); OPEN[sd] = m(P); FJ[sd] = {}
     for fn, an in (('index', (72, 92, 50)), ('middle', (76, 94, 52)), ('ring', (80, 94, 52)), ('pinky', (84, 92, 50)), ('thumb', (48, 22, 30))):
         q = m(P); jt = [m(j(f'{fn}_0{k}')[None])[0] for k in (1, 2, 3)] ; FJ[sd][fn] = [*[x.tolist() for x in jt], m(j(f'{fn}_03', 1)[None])[0].tolist()]; A = np.eye(3); B = np.zeros(3)

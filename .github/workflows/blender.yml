@@ -25,6 +25,6 @@ jobs:
         env: { WHAT: '${{ inputs.what }}' }
         run: |
           out="$PWD/out"
-          if [ "$WHAT" = watchtower ]; then tools/blender/run.sh watchtower.py "$out"; else tools/blender/run.sh figures_pack.py fig "$out"; fi
+          if [ "$WHAT" = watchtower ]; then tools/blender/run.sh watchtower.py "$out"; else tools/blender/run.sh soldiers fig "$out"; fi
       - uses: actions/upload-artifact@v4
         with: { name: blender, path: out, if-no-files-found: error }
