@@ -18,6 +18,67 @@ function Section({ title, children }) {
   );
 }
 
+const FROM = { shia: ['Shia sources', '#5fa37c'], sunni: ['Sunni sources', '#c9a55c'], modern: ['Modern historians', '#8fa9c8'] };
+
+/** Before the battle, and the battle itself step by step (early-islam.js). */
+function Course({ h }) {
+  return (
+    <>
+      <Section title="Background">
+        <p className="text-[13.5px] leading-relaxed text-slate-200">{h.background}</p>
+      </Section>
+      <Section title="The battle, step by step">
+        <ol className="space-y-2.5 border-l border-gold/30 pl-4">
+          {h.course.map(([when, what]) => (
+            <li key={when} className="relative">
+              <i className="absolute -left-[19.5px] top-[7px] h-[7px] w-[7px] rounded-full bg-gold" />
+              <div className="text-[12.5px] font-semibold text-gold-soft">{when}</div>
+              <p className="text-[13.5px] leading-relaxed text-slate-200">{what}</p>
+            </li>
+          ))}
+        </ol>
+      </Section>
+    </>
+  );
+}
+
+/** What each tradition tells, next to each other and never merged; then the points on which they differ. */
+function Accounts({ h }) {
+  return (
+    <>
+      <Section title="What the sources say">
+        <div className="space-y-3">
+          {h.accounts.map((a) => (
+            <div key={a.from} className="border-l-2 pl-3.5" style={{ borderColor: FROM[a.from][1] }}>
+              <div className="mb-0.5 text-[12.5px] font-semibold" style={{ color: FROM[a.from][1] }}>{FROM[a.from][0]}</div>
+              <p className="text-[13.5px] leading-relaxed text-slate-200">{a.text}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+      <Section title="Where they disagree">
+        <ul className="list-disc space-y-1.5 pl-4 text-[13.5px] leading-relaxed text-slate-200 marker:text-slate-500">{h.disputed.map((d) => <li key={d}>{d}</li>)}</ul>
+      </Section>
+    </>
+  );
+}
+
+function Sources({ h }) {
+  return (
+    <Section title="Sources">
+      {['shia', 'sunni', 'modern'].map((k) => (
+        <div key={k} className="mb-2.5">
+          <div className="text-[12px] font-semibold" style={{ color: FROM[k][1] }}>{FROM[k][0]}</div>
+          <ul className="mt-0.5 space-y-1 text-[12px] leading-snug text-slate-300">
+            {h.sources.filter((s) => s.from === k).map((s) => <li key={s.cite}>{s.url ? <a className="underline decoration-white/25 underline-offset-2 hover:decoration-white/70" href={s.url} target="_blank" rel="noreferrer">{s.cite}</a> : s.cite}</li>)}
+          </ul>
+        </div>
+      ))}
+      <p className="text-[11.5px] leading-relaxed text-slate-400">Out of respect, no figure in the ground view or the tactical replay stands for the Prophet, his family or the Imams. Their part is told in words.</p>
+    </Section>
+  );
+}
+
 function OutcomeBadge({ b }) {
   if (b.outcome === 'inconclusive') {
     return <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-400/40 bg-slate-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-300"><Icon name="flag" size={12} />Inconclusive</span>;
@@ -134,6 +195,8 @@ function DossierBody({ b }) {
         <Comparison b={b} />
       </Section>
 
+      {b.history && <Course h={b.history} />}
+
       <Section title="Battlefield">
         <dl className="grid grid-cols-[84px_1fr] gap-x-3 gap-y-1.5 text-[12.5px]">
           <dt className="text-slate-400">Terrain</dt><dd className="text-slate-200">{b.terrain}</dd>
@@ -151,6 +214,8 @@ function DossierBody({ b }) {
         <blockquote className="border-l-2 border-gold/60 pl-4 font-display text-[19px] italic leading-snug text-gold-soft">{b.keyMoment}</blockquote>
       </Section>
 
+      {b.history && <Accounts h={b.history} />}
+
       <Section title="Why it mattered">
         <p className="text-[13.5px] leading-relaxed text-slate-100">{b.significance}</p>
       </Section>
@@ -158,6 +223,8 @@ function DossierBody({ b }) {
       <Section title="Aftermath">
         <p className="text-[13.5px] leading-relaxed text-slate-300">{b.aftermath}</p>
       </Section>
+
+      {b.history && <Sources h={b.history} />}
 
       {b.relatedBattles.length > 0 && (
         <Section title="Related battles">

@@ -9,7 +9,7 @@ const D = Math.PI / 180;
 /** Local solar hour of the fighting: from the record where it names a time of day, else mid-morning. */
 export function battleHour(text, rise, set) {
   // A night before, a march since dawn or a fight that ran on into the dark do not set the hour.
-  const t = text.replace(/night before|overnight|since dawn|before dawn|cold nights|night march[^;.]*|(in)?to (the )?(night|dusk|darkness)[^;]*|through the night|worsening at dusk|night rain|night of the landing|late in the morning/g, ' ');
+  const t = text.replace(/nights? before|overnight|since dawn|before dawn|cold nights|night march[^;.]*|(in)?to (the )?(night|dusk|darkness)[^;]*|through the night|worsening at dusk|night rain|night of the landing|late in the morning/g, ' ');
   if (/\bnights?\b|moonlit|full moon/.test(t) && !/morning/.test(t)) return { hour: 22, night: true, moon: /moon/.test(t) };
   if (/\bdawn|sunrise|daybreak/.test(t)) return { hour: rise + 1.2 };
   if (/evening|dusk|sunset/.test(t)) return { hour: set - 1 };

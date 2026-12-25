@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, '.cache', 'music')
 OUT = os.path.join(ROOT, '.cache', 'audio-final')
 CREDITS = os.path.join(ROOT, 'src', 'data', 'generated', 'music-credits.json')
-UA = 'TheatreOfWar-build/1.0'
+UA = 'map-build/1.0'
 
 LOC = 'Library of Congress National Jukebox transfer'
 MDVD = 'Musopen-DVD.zip/Musopen DVD/'

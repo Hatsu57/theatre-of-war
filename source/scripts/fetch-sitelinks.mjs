@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const raw = JSON.parse(readFileSync('.cache/wikidata.json', 'utf8'));
 const out = existsSync('.cache/sitelinks.json') ? JSON.parse(readFileSync('.cache/sitelinks.json', 'utf8')) : {};
 const qids = [...new Set(raw.map((r) => r.qid))].filter((q) => out[q] == null);
-const UA = 'TheatreOfWarAtlas/1.0 (offline educational map build)';
+const UA = 'map-build/1.0';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < qids.length; i += 50) {
   const ids = qids.slice(i, i + 50).join('|');

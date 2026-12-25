@@ -7,6 +7,8 @@
 //   casualties: { sideA: [min,max] | null, sideB: [min,max] | null, note? },
 //   terrain, weather, tactics, keyMoment,
 //   outcome: 'sideA' | 'sideB' | 'inconclusive', decisive, significance, aftermath,
+//   history?: { background, course: [[when, what]], accounts: [{ from: 'shia'|'sunni'|'modern', text }], disputed[], voice[],
+//     sources: [{ from, cite, url? }] },   (early-islam.js: the traditions side by side)
 //   relatedBattles[], pov: { camera: { lat, lon, heightMeters, headingDeg, pitchDeg, fovDeg }, scenePrompt, mediaUrl, thumbnailUrl }
 // }
 // Numbers are people unless the note says otherwise. null means "no reliable figure".

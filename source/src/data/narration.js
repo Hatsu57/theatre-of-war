@@ -27,13 +27,16 @@ function dateText(b) {
 }
 
 const NO_THE = /(?:ius|us|ine I)$/;
+/** Tribes and parties of early Islam, as one says them in a sentence. */
+const SAID = { 'Early Muslims of Medina': 'the Muslims', 'Quraysh of Mecca': 'the Quraysh', 'Jews of Khaybar': 'the Jews of Khaybar', Hawazin: 'the Hawazin', 'Thaqif of Ta’if': 'the Thaqif',
+  'Caliphate of Ali': 'the army of Ali', 'Army of A’isha, Talha and al-Zubayr': 'the army of A’isha, Talha and al-Zubayr', 'Army of Mu’awiya': 'the army of Mu’awiya', 'Husayn ibn Ali and supporters': 'the companions of Husayn' };
 function side(name) {
-  const n = bare(name);
+  const n = bare(name); if (SAID[n]) return SAID[n];
   if (/\b(?:Empire|Kingdom|Republic|Caliphate|Order|League|Duchy|Union|States|Confederation|Confederacy|Commonwealth|Sultanate|dynasty|Monarchy|Coalition|Alliance|Army|Horde|Khaganate|Ilkhanate|Movement|Crown|House|Tsardom|Eyalet|Principality|party|Hospitaller|principalities|coalition|County|Emirate|Protectorate|Mandate)\b/.test(n) || (/s$/.test(n) && !NO_THE.test(n))) return `the ${n}`;
   return n;
 }
 /** Sides whose name takes a plural verb ("the Goths fight"). */
-const plural = (n) => (/s$|Hospitaller$/.test(n) || / allies$/.test(n)) && !/States$|Flanders$/.test(n) && !NO_THE.test(n);
+const plural = (n) => (/s$|Hospitaller$|^the (?:Quraysh|Hawazin|Thaqif|Jews of|companions of)/.test(n) || / allies$/.test(n)) && !/States$|Flanders$/.test(n) && !NO_THE.test(n);
 const leader = (list) => { const n = bare(list?.[0]); return !n || /^(?:-|Unknown|unknown)/.test(n) ? '' : /^(?:Duke|Earl|Count|Comte|Marquis|Bishop|Avar Khagan)\b/.test(n) ? `the ${n}` : n; };
 /** "the United States and its allies", when the record names more than one power on a side. */
 const COALITION = /Coalition|League|Alliance|Allies|Crusaders|coalition|principalities/;
@@ -82,7 +85,7 @@ export function narrate(b, replay) {
     out.push(...sentences(p.caption));
     if (i === best && b.keyMoment && score < 0.62) out.push(pick(b, 5, ['This is the moment that decides it.', 'And here is the turning point.', 'Watch this closely, because everything turns on it.']), ...sentences(b.keyMoment));
   });
-  // ---- afterwards: result, reasons, cost, consequences
+  // ---- afterwards: result, reasons, what the sources disagree about, cost, consequences
   const close = beats[n - 1];
   const won = b.outcome === 'sideA' ? A : b.outcome === 'sideB' ? B : '';
   close.push(won ? `The result: ${b.decisive ? 'a decisive victory' : 'a victory'} for ${won}.` : 'The result: neither side can claim a clear victory.');
@@ -90,6 +93,7 @@ export function narrate(b, replay) {
   if (best < 0 && b.keyMoment) close.push(...sentences(`The key moment: ${b.keyMoment.charAt(0).toUpperCase()}${b.keyMoment.slice(1)}`));
   const ca = b.casualties?.sideA, cb = b.casualties?.sideB;
   if (ca || cb) close.push(`The cost. ${[ca && `Losses for ${A} are put at ${range(ca)}`, cb && `${ca ? 'for' : 'Losses for'} ${B}${ca ? ',' : ' are put at'} ${range(cb)}`].filter(Boolean).join('; ')}.`);
+  if (b.history?.voice) close.push(...b.history.voice.flatMap(sentences));
   if (b.significance) close.push(...sentences(b.significance));
   if (b.aftermath) close.push(...sentences(b.aftermath));
   return beats;

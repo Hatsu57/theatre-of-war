@@ -1752,7 +1752,7 @@ function DioramaBoard({ replay, battle, phase, isMobile }) {
       <BattleLight battle={battle} isMobile={isMobile} />
       <BoardGround replay={replay} battle={battle} heightFn={heightFn} isMobile={isMobile} />
       <Scenery replay={replay} battle={battle} heightFn={heightFn} isMobile={isMobile} />
-      {replay.features.filter((f) => f.type === 'front').map((f, i) => (
+      {replay.features.filter((f) => f.type === 'front' && !f.ditch).map((f, i) => (
         <Line key={`f${i}`} points={f.points.map(([x, y]) => [bx(x), heightFn(x, y) + 0.012, bz(y)])} color="#E63946" lineWidth={2.5} dashed dashSize={0.05} gapSize={0.03} renderOrder={10} />
       ))}
       <Html position={[R * 0.93, 0.06, -R * 0.93]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>

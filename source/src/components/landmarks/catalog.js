@@ -4,6 +4,7 @@
 import { Mason, M } from './mason.js';
 import * as K from './monuments.js';
 import * as C from './cities.js';
+import * as A from './arabia.js';
 
 const TILED = { roof: '#7f4e3c', roofMat: M.tile };
 const NOTHING = /\bcamp\b|^from\b|^to(ward|wards)?\b|dykes|^(utah|omaha|gold|juno|sword)$|\b(cove|bay|cape|cap|airfield|wells|ford|road|gorge|island|hill|bridges|horizon|quarter)\b|\bposts? of\b|cauldron|knightsbridge|blackbirds|persians|busta|aqqaqir|medauuar|milestone|ruins of|kamiesch|inkerman|embabeh/i;
@@ -33,11 +34,15 @@ const FORTS = [
   [/st nicholas/, (y) => (k) => C.seaTower(k, { wall: y > 1481 })], [/accursed|king hugh/, () => (k) => C.seaTower(k, { r: 9, h: 20, wall: false })],
   [/templar/, () => (k) => K.castle(k, { w: 66, d: 56, h: 17, towers: 'square', tr: 8, th: 28, keep: null, ranges: 11, gate: 'square', col: '#cbb68c' })],
   [/st angelo/, () => K.stAngelo],
+  [/^na’im|^al-sa’b|^al-shiqq|^al-qamus|^al-watih/, () => A.oasisFort], [/qurayza/, () => A.clanQuarter],
+  [/camp of husayn/, () => camp({ n: 0, tents: 12 })],
   [/carroccio/, () => C.carroccio],
   [/wagon|laager/, (y) => camp({ tents: y < 1000 ? 10 : 14 })],
   [/\bcamp\b|danish base/, () => camp({ n: 0, tents: 26 })],
 ];
 const NAMED = [
+  // Arabia and the first garrison towns, before the great mosques
+  [/^mecca/, (y) => (y < 700 ? A.kaaba : null)], [/^medina|^ta’if/, (y) => (y < 700 ? A.clanQuarter : null)], [/^basra|^kufa/, (y) => (y < 680 ? A.garrisonCourt : null)], [/khurayba|^mu’tah|^musharif/, () => A.towerHouse],
   // Second round: towns that had been given the usual church, mosque or castle of their region.
   [/kharkov/, (y) => (y >= 1928 ? C.derzhprom : null)],
   [/^papelotte|^sokolnitz|^gheluvelt/, () => farm('farm')], [/belle alliance/, () => farm('inn')],

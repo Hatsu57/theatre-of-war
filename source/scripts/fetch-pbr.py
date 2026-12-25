@@ -14,7 +14,7 @@ import base64, io, json, os, sys, urllib.request
 from PIL import Image
 
 Image.MAX_IMAGE_PIXELS = None
-UA = {'User-Agent': 'TheatreOfWar-build/1.0'}
+UA = {'User-Agent': 'map-build/1.0'}
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 OUT = os.path.join(ROOT, '.cache', 'pbr')
 DATA = os.path.join(ROOT, 'public', 'data', 'pbr')

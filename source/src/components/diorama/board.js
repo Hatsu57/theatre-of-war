@@ -192,6 +192,17 @@ export function waterMap(replay, heightFn, N = 512) {
 /**
  * Height in world units at board point (x, y). Naval boards are sea except 'land' areas.
  */
+/** Distance to a polyline and the side of it (positive: left of its direction). */
+function sideDist(x, y, pts) {
+  let best = 9, side = 1;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], dx = pts[i][0] - ax, dy = pts[i][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+    if (d < best) { best = d; side = dx * (y - ay) - dy * (x - ax) >= 0 ? 1 : -1; }
+  }
+  return [best, side];
+}
+
 export function makeHeightFn(replay, battle) {
   const naval = battle.type === 'naval';
   const hills = replay.features.filter((f) => f.type === 'hill').map((f) => {
@@ -205,6 +216,7 @@ export function makeHeightFn(replay, battle) {
   const ridges = replay.features.filter((f) => f.type === 'ridge');
   const waters = replay.features.filter((f) => f.type === 'water'); layShores(replay);
   const moles = naval ? [] : replay.features.filter((f) => f.type === 'wall' && /\bdike\b/i.test(f.label || '')); // a stone dike thrown across the water
+  const ditches = naval ? [] : replay.features.filter((f) => f.type === 'front' && f.ditch);
   const dry = naval ? [] : replay.features.filter((f) => f.type === 'river' && f.dry), river = riverField(replay, naval);
   const lands = replay.features.filter((f) => f.type === 'land'), city = naval ? null : landWorks(replay, battle);
   const bank = (h, t) => { if (t < -0.022) return h; const k = Math.min(1, (t + 0.022) / 0.034); return Math.min(h, h + (-0.01 - h) * k * k * (3 - 2 * k)); };
@@ -227,7 +239,10 @@ export function makeHeightFn(replay, battle) {
     }
     for (const r of ridges) {
       const d = distToPolyline(x, y, r.points);
-      h += 0.045 * Math.exp(-((d / 0.11) ** 2));
+      if (!r.rock) { h += 0.045 * Math.exp(-((d / 0.11) ** 2)); continue; }
+      // Bare rock: a mountain with spurs and gullies, or the low broken edge of a lava field.
+      const lava = r.rock === 'lava', w = (lava ? 0.13 : 0.15) * (1 + fbm(x * 7 + 1, y * 7 + 2) * 0.7), k = Math.exp(-((d / w) ** (lava ? 6 : 2.4)));
+      h += k * (lava ? 0.016 + Math.abs(fbm(x * 21, y * 21)) * 0.02 : (0.125 + fbm(x * 6 + 4, y * 6) * 0.06 - Math.abs(fbm(x * 15 + 2, y * 15 + 9)) * 0.06) * (r.high || 1));
     }
     for (const w of waters) h = bank(h, lakeEdge(w, x, y)); // a bank, not a cliff
     for (const rv of dry) { const d = distToPolyline(x, y, rv.points); if (d < 0.05) h = Math.max(Math.min(h, -0.002), h - 0.018 * (1 - d / 0.05) ** 2); }
@@ -236,6 +251,10 @@ export function makeHeightFn(replay, battle) {
       const t = river.edge(x, y);
       if (t >= 0) h = Math.min(h, WATER - 0.0062 * (1 - Math.exp(-t / 0.006)));
       else if (t > -0.16) { const c = WATER - 0.38 * t + 3 * t * t, k = Math.max(0, 1 - Math.abs(h - c) / 0.006); h = Math.min(h, c) - k * k * 0.0015 * Math.min(1, -t / 0.02); }
+    }
+    for (const f of ditches) { // a dug trench, the earth heaped on the defenders' side
+      const [d, sd] = sideDist(x, y, f.points);
+      if (d < 0.05) { const k = Math.min(1, Math.max(0, (0.021 - d) / 0.011)); h = h * (1 - k) + (h - 0.021) * k; if (sd < 0) h += 0.009 * Math.exp(-(((d - 0.031) / 0.009) ** 2)); }
     }
     for (const m of moles) { const d = distToPolyline(x, y, m.points) + fbm(x * 40, y * 40) * 0.004; if (d < 0.12) h = Math.max(h, 0.0035 - 0.5 * Math.max(0, d - 0.085)); }
     if (city && !(city.breach && city.along(x, y) < city.breach.fill)) { // the moat
@@ -348,6 +367,18 @@ export function paintBoard(replay, battle, size = 1024) {
       const was = g.filter; g.filter = `blur(${(size * 0.014).toFixed(1)}px)`;
       fillArea(f, winter ? '#a7afb0' : 'rgba(62,68,38,0.85)');
       g.filter = was;
+    } else if (f.type === 'ridge' && f.rock && !naval) { // bare rock, thinning out into the sand
+      const pts = f.points.slice(1).flatMap((b, i) => { const a = f.points[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
+      let sd = 977 + f.points.length * 31; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; const lava = f.rock === 'lava', wasF = g.filter; g.save();
+      for (const [n, w, blur, a] of [[1, 0.2, 0.02, 0.6], [5, 0.12, 0.007, 0.32], [16, 0.045, 0.002, 0.3]]) {
+        g.filter = `blur(${(size * blur * 0.5).toFixed(1)}px)`;
+        for (const q of pts) for (let i = 0; i < n; i++) {
+          const an = rnd() * 6.283, d = Math.sqrt(rnd()) * (n > 1 ? 0.13 : 0), [px, py] = P(q[0] + Math.cos(an) * d, q[1] + Math.sin(an) * d), v = rnd();
+          g.fillStyle = lava ? `rgba(${38 + v * 34 | 0},${32 + v * 27 | 0},${29 + v * 22 | 0},${a})` : `rgba(${98 + v * 58 | 0},${66 + v * 42 | 0},${46 + v * 32 | 0},${a})`;
+          g.beginPath(); g.ellipse(px, py, size * w * 0.5 * (0.6 + rnd() * 0.6), size * w * 0.5 * (0.35 + rnd() * 0.4), an, 0, 6.283); g.fill();
+        }
+      }
+      g.restore(); g.filter = wasF;
     } else if (f.type === 'hill' && !naval) {
       fillArea(f, winter ? 'rgba(255,255,255,0.15)' : 'rgba(120,96,58,0.18)');
     }
@@ -377,6 +408,12 @@ export function paintBoard(replay, battle, size = 1024) {
     if (f.type === 'road') { stroke(f.points, 'rgba(70,55,35,0.6)', 9); stroke(f.points, winter ? '#b8b2a4' : '#a88f63', 5); }
     if (f.type === 'wall' && !isBridge(f) && fieldWork(f)) stroke(f.points, 'rgba(92,76,50,0.55)', 12);
     else if (f.type === 'wall' && !isBridge(f)) { stroke(f.points, '#55504a', 9); stroke(f.points, '#b9b2a4', 5); }
+  }
+  // A trench dug across the plain: dark cut earth in the ditch, fresh spoil thrown up behind it.
+  if (!naval) for (const f of replay.features.filter((f2) => f2.type === 'front' && f2.ditch)) {
+    const was = g.filter;
+    g.filter = `blur(${(size * 0.004).toFixed(1)}px)`; stroke(f.points, 'rgba(132,96,58,0.55)', size * 0.042);
+    g.filter = `blur(${(size * 0.0015).toFixed(1)}px)`; stroke(f.points, 'rgba(58,38,22,0.8)', size * 0.014); g.filter = was;
   }
   // Trench lines along the recorded front (Western Front, Italy, El Alamein): a fire trench for each
   // side, zig-zagged in traverses, with a spoil parapet in front.

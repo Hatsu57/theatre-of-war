@@ -197,6 +197,7 @@ const lib = /* glsl */ `
   uniform vec4 uTownBox;    // centre x, z, half size, 1 when there is a town
   uniform float uHist;      // 1: before the modern age, today's built-up ground is shown as farmland
   uniform float uAridK;    // 0..1 how arid the land is (field colours)
+  uniform float uBare;     // 0..1 desert that was never ploughed: the picture's own colour, no fields
   uniform vec4 uCamp;      // a great camp's trodden ground: centre x, z, inner and outer radius (0: none)
   varying vec3 vWorld;
   varying vec3 vVN;
@@ -380,6 +381,14 @@ const lib = /* glsl */ `
   }
   // The satellite picture is of today. Inside an old town the plan's own streets, yards and gardens are
   // painted; outside it, modern roofs and roads give way to farmland, and all open land gets field detail.
+  // Bare desert hills: broken ledges and gullies, from the shape of a crag down to its boulders.
+  float crag(vec2 p) {
+    float h = vnoise(p * 0.023) * 17.0 * fineK(36.0);
+    h += vnoise(mat2(0.8, 0.6, -0.6, 0.8) * p * 0.071 + 4.0) * 7.0 * fineK(12.0);
+    h += vnoise(mat2(0.36, 0.93, -0.93, 0.36) * p * 0.23 + 8.0) * 2.7 * fineK(3.6);
+    h += vnoise(mat2(-0.5, 0.866, -0.866, -0.5) * p * 0.71 + 2.0) * 0.95 * fineK(1.2);
+    return h + vnoise(p * 2.3) * 0.26 * fineK(0.4);
+  }
   vec3 landCover(vec2 xz, vec3 c, float bias) {
     if (uHist > 0.5) {
       vec3 s = mix(texture2D(uOut, outUv(xz), 1.0).rgb, texture2D(uIn, inUv(xz), 3.2).rgb, inK(xz));
@@ -402,6 +411,12 @@ const lib = /* glsl */ `
       grey = max(grey, smoothstep(0.17, 0.26, l) * (1.0 - uAridK)); // bright roofs, quarries, worksites
       // Built-up now: farmland entirely. Open country: keep its colour, add the fields' pattern.
       vec3 blend = mix(c, c * clamp(f / vec3(0.235, 0.21, 0.115), 0.6, 1.5), 0.5);
+      if (uBare > 0.0) { // sand sheets, gravel and dry runnels in the land's own colours
+        float t = vnoise(xz * 0.011) * 0.4 + vnoise(xz * 0.047 + 3.0) * 0.3 * fineK(20.0) + vnoise(xz * 0.21) * 0.2 * fineK(4.5) + vnoise(xz * 0.9) * 0.1 * fineK(1.1);
+        float bareK = uBare * (1.0 - smoothstep(-0.004, 0.012, s.g - s.r)); // the green oases keep their gardens
+        vec3 sand = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.12, 1.0, 0.84), c, 0.6) * 0.9 * mix(vec3(0.86, 0.85, 0.84), vec3(1.12, 1.11, 1.08), smoothstep(0.2, 0.62, t));
+        blend = mix(blend, sand, bareK); f = mix(f, sand, bareK * (1.0 - camp)); grey *= 1.0 - bareK;
+      }
       gOwn = max(grey, camp * 0.92) * open;
       c = mix(c, mix(blend, f, max(grey, camp * 0.92)), open);
       // Woods: crowns instead of a smear.
@@ -537,6 +552,8 @@ const terrainFrag = /* glsl */ `
       shoreW = wsum / max(n, 1.0);
     }
 
+    float rk = uBare * smoothstep(0.018, 0.085, slope + 0.03 * (vnoise(xz * 0.02) - 0.5)) * (1.0 - water); // bare rock: every real slope of the desert
+
     // ---- Close range: procedural materials coloured from the (blurred) imagery around them ----
     float near = 1.0 - smoothstep(60.0, 1500.0, d);
     if (near > 0.0) {
@@ -552,6 +569,10 @@ const terrainFrag = /* glsl */ `
         float hi = max(sr.r, max(sr.g, sr.b)), lo = min(sr.r, min(sr.g, sr.b));
         float seen = smoothstep(-0.055, 0.0, sr.g - sr.r) * (1.0 - smoothstep(0.32, 0.42, hi) * (1.0 - smoothstep(0.03, 0.08, hi - lo)));
         float sown = smoothstep(-0.045, 0.012, col.g - col.r);
+        if (uBare > 0.0) { // desert: tufts of dry grass here and there, turf only where the picture is truly green
+          float lush = smoothstep(-0.02, 0.02, sr.g - sr.r), tuft = 0.5 * smoothstep(0.6, 0.72, n2) * smoothstep(0.42, 0.6, n1);
+          seen = mix(seen, max(lush, tuft), uBare); sown *= mix(1.0, lush, uBare);
+        }
         sward = mix(max(seen * 0.9, sown), sown, own) * mix(0.35, 1.0, smoothstep(0.22, 0.46, n2 * 0.62 + n1 * 0.38));
         sward *= (1.0 - water) * (1.0 - paveK) * (1.0 - 0.7 * gTown) * (1.0 - smoothstep(0.28, 0.5, slope));
       }
@@ -587,7 +608,7 @@ const terrainFrag = /* glsl */ `
       if (kp > 0.0) {
         float arid = smoothstep(0.17, 0.3, lowL) * smoothstep(-0.01, 0.04, low.r - low.g) * (1.0 - veg);
         arid = max(arid, gTown * (1.0 - veg));
-        float rockW = smoothstep(0.3, 0.52, slope);
+        float rockW = max(smoothstep(0.3, 0.52, slope), rk * 0.9);
         float wts[6];
         wts[0] = veg * (1.0 - forest);                      // grass
         wts[1] = (1.0 - veg) * (1.0 - arid) * (1.0 - uWet * 0.6); // soil
@@ -647,6 +668,8 @@ const terrainFrag = /* glsl */ `
         vec3 alb = mix(c1.rgb, c2.rgb, t2);
         vec3 mean = mix(uMean[i1], uMean[i2], t2);
         vec2 nxy = mix(n1.rg, n2.rg, t2) * 2.0 - 1.0;
+        if (rk > 0.0) { float la = dot(alb, vec3(0.2126, 0.7152, 0.0722)), lm = dot(mean, vec3(0.2126, 0.7152, 0.0722)); alb = mix(alb, la * vec3(1.14, 0.99, 0.84), rk * 0.9); mean = mix(mean, lm * vec3(1.14, 0.99, 0.84), rk * 0.9); } // no moss in the desert
+        if (uBare > 0.0) { float flatK = uBare * (1.0 - 0.6 * rk) * smoothstep(12.0, 70.0, d); alb = mix(alb, mean, flatK * 0.85); nxy *= 1.0 - flatK * 0.9; } // no pattern of the sand scan far off
         float aoP = mix(a1.r, a2.r, t2), rough = mix(a1.g, a2.g, t2);
         // Keep the regional colour of the satellite image; the scan supplies the detail.
         // Overall brightness follows the imagery (so near and far agree); hue follows it halfway,
@@ -680,6 +703,13 @@ const terrainFrag = /* glsl */ `
         float hz = vnoise((xz + vec2(0.0, e)) * 1.9) + 0.5 * vnoise((xz + vec2(0.0, e)) * 5.3);
         N = normalize(N + vec3(h0 - hx, 0.0, h0 - hz) * 0.9 * fine * (1.0 - water));
       }
+    }
+    if (rk > 0.001) {
+      float e = max(0.35, gFw * 0.8), h0 = crag(xz); vec2 cg = vec2(crag(xz + vec2(e, 0.0)) - h0, crag(xz + vec2(0.0, e)) - h0) / e;
+      float cl = dot(col, vec3(0.2126, 0.7152, 0.0722)), rel = smoothstep(0.22, 0.75, vnoise(xz * 0.03 + 5.0) * 0.3 + vnoise(xz * 0.11) * 0.28 * fineK(8.0) + vnoise(xz * 0.43 + 2.0) * 0.24 * fineK(2.0) + vnoise(xz * 1.6) * 0.18 * fineK(0.6) + 0.12), ledge = vnoise(vec2(vWorld.y * 0.22 + 3.0 * vnoise(xz * 0.018), 1.7));
+      vec3 stone = mix(vec3(cl) * vec3(1.16, 0.98, 0.82), col, 0.45) * (0.42 + 0.5 * rel) * mix(0.82, 1.14, ledge);
+      stone = mix(stone, col * 0.92, (1.0 - smoothstep(0.35, 0.62, rel)) * 0.35 * (1.0 - smoothstep(0.08, 0.2, slope)));  // sand lying in the gullies
+      col = mix(col, stone, rk); N = normalize(N + vec3(-cg.x, 0.0, -cg.y) * 0.75 * rk); pbrRough = mix(pbrRough, 0.95, rk);
     }
     float dormG = uDorm * smoothstep(-0.012, 0.02, col.g - max(col.r * 0.92, col.b)) * (1.0 - water);
     col = mix(col, dot(col, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.32, 1.06, 0.52), dormG * 0.62);
@@ -794,7 +824,7 @@ export function terrainMaterials({ g, tIn, tOut, nIn, nOut, atmo, time, nearHalf
     uNear: { value: new THREE.Vector4(0, 0, nearHalf, 0) },
     uWaterQ: { value: 2 }, uWaterFx: { value: 2 }, uRefl: { value: 2 }, uShore: { value: 2 }, uCrater: { value: atmo.crater || 0 },
     uCut: { value: [new THREE.Vector4()] }, uCutI: { value: [new THREE.Vector4()] }, uCutBox: { value: new THREE.Vector4() },
-    uTown: { value: null }, uTownBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uHist: { value: atmo.modern ? 0 : 1 }, uAridK: { value: atmo.dry || 0 }, uCamp: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uTown: { value: null }, uTownBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uHist: { value: atmo.modern ? 0 : 1 }, uAridK: { value: Math.max(atmo.dry || 0, atmo.bare || 0) }, uBare: { value: atmo.bare || 0 }, uCamp: { value: new THREE.Vector4(0, 0, 0, 0) },
     tCol: { value: null }, tNH: { value: null }, tAR: { value: null },
     uMean: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0.1, 0.1, 0.1)) },
     uTile: { value: 2.5 }, uLTile: { value: [2.5, 2, 3, 50, 1.5, 2.25] }, uPbrRange: { value: 320 }, uPom: { value: 0 }, uPomDepth: { value: 0.05 },

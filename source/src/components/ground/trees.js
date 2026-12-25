@@ -75,7 +75,11 @@ const COVER = `
   }`;
 /** Adds the cover correction to a leaf material that has a map. */
 function keepCover(m) {
-  m.onBeforeCompile = (s) => { if (m.map) s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', `${COVER}\n#include <alphatest_fragment>`); };
+  m.onBeforeCompile = (s) => {
+    if (m.map) s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', `${COVER}\n#include <alphatest_fragment>`);
+    // Lit like the 3D tree: crown normals not flipped on the back of a card, a little light through the leaves.
+    if (m.isMeshStandardMaterial) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.06;');
+  };
   m.customProgramCacheKey = () => (m.map ? 'leaf-cover' : 'leaf-plain');
   return m;
 }
@@ -341,6 +345,7 @@ export function impostorMaterial(atlas, uFade, time, uFar = { value: 1e9 }, { fa
         vec4 t = mix(t0, t1, smoothstep(0.0, 1.0, vRowT));
         // Shrunk to a few pixels a crown's leaves average out with the gaps between them: without this the
         // foliage of far trees falls below the cut and only the bare trunk is left standing.
+        t.rgb /= max(t.a, 0.08); // the atlas is empty (black) between the leaves: take that out of the average
         t.a *= 1.0 + 0.3 * vLod;
         if (t.a < ${cut.toFixed(2)}) discard;
         float k = smoothstep(uFade.x, uFade.y, vD) * (1.0 - smoothstep(uFar * 0.85, uFar, vD));

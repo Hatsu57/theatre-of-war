@@ -17,7 +17,7 @@ export const BELLIGERENT_GROUPS = [
   { id: 'balkans', name: 'Balkan states', pattern: /serbia|bulgar|romania|greece|greek|wallachia|bosnia|croatia|montenegro|moravian serbia/i },
   { id: 'netherlands', name: 'Low Countries', pattern: /dutch|netherlands|flanders|flemish|belgi/i },
   { id: 'usa', name: 'United States', pattern: /united states/i },
-  { id: 'islam', name: 'Caliphates & Moors', pattern: /umayyad|almohad|caliphate|al-andalus|emirate/i },
+  { id: 'islam', name: 'Early Muslims, caliphates & Moors', pattern: /umayyad|almohad|caliphate|al-andalus|emirate|muslims of medina|quraysh|army of (?:a’isha|mu’awiya)|kharijites|husayn ibn ali/i },
   { id: 'steppe', name: 'Goths, Huns & steppe peoples', pattern: /goth|hun|mongol|alan|alamanni|heruli|avar|basque|cuman|vascones|tatar/i },
   { id: 'commonwealth', name: 'Commonwealth (Australia, NZ, Canada, India)', pattern: /australia|new zealand|canada|india|commonwealth/i },
 ];

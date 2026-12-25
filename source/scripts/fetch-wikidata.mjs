@@ -5,7 +5,7 @@
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 
 const ENDPOINT = 'https://query.wikidata.org/sparql';
-const UA = 'theatre-of-war-atlas-build/1.0 (open-source data build script)';
+const UA = 'map-build/1.0';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function sparql(q, label) {

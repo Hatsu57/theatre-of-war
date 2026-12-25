@@ -5,7 +5,7 @@
 // janissaries in white börks; redcoats, Prussian blue, Austrian white; WWII field grey with the
 // Stahlhelm against Soviet khaki with the SSh-40, and so on. Colours follow regulation uniforms or,
 // for medieval armies, typical dress; heraldry is generic (no invented coats of arms).
-import { ottomanKit, azabKit } from './troops.js';
+import { ottomanKit, azabKit, arabKit } from './troops.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -38,7 +38,7 @@ const NATIONS = [
   ['ottoman', /ottoman|turk|regency of algiers/],
   ['byzantine', /byzant|eastern roman|nicaea|trebizond|epirus/],
   ['rome', /roman empire|western roman|roman republic|rome\b|septimius severus|clodius albinus|pescennius niger|constantin(?:e|us)\b|constantius|maxentius|licinius|magnentius|domain of soissons/],
-  ['arab', /caliphate|rashidun|umayyad|abbasid|fatimid|ayyubid|mamluk|emirate|almohad|almoravid|nasrid|moor|saracen|arab|tulunid|aghlabid|hamdanid|marinid|wattasid|saadi|republic of the rif|muslims of medina|quraysh|husayn|morocco/],
+  ['arab', /caliphate|rashidun|umayyad|abbasid|fatimid|ayyubid|mamluk|emirate|almohad|almoravid|nasrid|moor|saracen|arab|tulunid|aghlabid|hamdanid|marinid|wattasid|saadi|republic of the rif|muslims of medina|quraysh|husayn|morocco|ghatafan|banu (?:asad|sulaym)|jews of khaybar|ghassanid|hawazin|thaqif|kharijites|army of (?:a’isha|mu’awiya)/],
   ['persian', /sasanian|sassanid|persia|safavid|seljuk|sultanate of rum|khwarazm|ghaznavid|saffarid|buyid|samanid|qoyunlu|palmyr|parthia|artuqid|afsharid/],
   ['steppe', /mongol|golden horde|ilkhan|\bhuns?\b|\bavars?\b|cuman|kipchak|pecheneg|khazar|tatar|timur|^bulgars$/],
   ['germany', /nazi|third reich|wehrmacht|german empire|weimar|germany|east francia|schmalkald|landeswehr|freikorps/],
@@ -165,7 +165,7 @@ function sideKit(nation, year, sideIdx, names, twin, field) {
       if (y >= 1350) return { coat: C('#8c3b2a'), legs: C('#5a4632'), head: 'kettle', headCol: STEEL, armour: 'mail', armourCol: MAIL, shield: { shape: 'heater', col: C('#9c2f28'), rim: C('#d9b44a') } };
       return { coat: C('#a3322a'), legs: C('#5a4632'), head: 'spangen', headCol: STEEL, armour: y >= 900 ? 'lamellar' : 'mail', armourCol: y >= 900 ? STEEL : MAIL, shield: { shape: y >= 1000 ? 'kite' : 'round', col: C('#a3322a'), rim: C('#d9b44a') } };
     case 'arab':
-      if (y < 632) return { coat: C(alt ? '#a08a5e' : '#e0d8c4'), legs: C('#d8cfb4'), head: 'turban', headCol: C(alt ? '#cdbf9c' : '#ece8de'), belts: LEATHER, armour: null, shield: { shape: 'round', col: C(alt ? '#5a3a24' : '#7a5a38'), rim: LEATHER } }; // few on either side at Badr had mail
+      if (y < 700) return arabKit(y, alt);
       // Umayyad white, Abbasid black (the dynastic colours), Fatimid white; later Mamluk yellow.
       return { coat: C(/abbasid/.test(names) || (alt && y >= 1250) ? '#24221f' : y >= 1250 ? '#c9a24a' : alt && !/umayyad/.test(names) ? '#a08a5e' : '#e8e4da'), legs: C('#e8e4da'), head: 'turbanhelm', headCol: WHITE, armour: 'mail', armourCol: MAIL, shield: { shape: 'round', col: C('#6b4a2e'), rim: BRASS } };
     case 'persian': return { coat: C('#2c6a5a'), legs: C('#e8e4da'), head: y < 651 ? 'spangen' : 'turbanhelm', headCol: STEEL, armour: 'lamellar', armourCol: STEEL, shield: { shape: 'round', col: C('#2c6a5a'), rim: BRASS } };

@@ -21,7 +21,7 @@ import cv2
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, '.cache', 'ground')
 OUT = os.path.join(ROOT, 'public', 'data')
-UA = 'TheatreOfWarAtlas/1.0 (offline educational map build)'
+UA = 'map-build/1.0'
 S2 = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'
 DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
 
@@ -142,6 +142,84 @@ def soften_towns(img, elev):
     return out, frac
 
 
+# Desert battlefields under modern cities (Medina, Mecca, Ta'if ...): the tan street grids escape soften_towns.
+# water: patches of modern reservoir to dry out, in shares of the inner picture (x, y, rx, ry).
+DESERT = {'badr-624': {}, 'uhud-625': {}, 'khandaq-627': {}, 'mutah-629': {}, 'mecca-630': {}, 'hunayn-630': {},
+          'taif-630': {}, 'camel-656': {'all': True, 'bare': True}, 'siffin-657': {'lake': True, 'water': [(0.62, 0.455, 0.1, 0.085)],
+                         # the Euphrates where the reservoirs of Tabqa and Baath lie now: an approximate course between the stretches that survive
+                         'river': [(0.395, 0.535), (0.45, 0.562), (0.52, 0.55), (0.585, 0.51), (0.635, 0.45), (0.675, 0.4), (0.715, 0.362)],
+                         'riverOut': [(-0.02, 0.35), (0.05, 0.40), (0.1, 0.41), (0.16, 0.455), (0.22, 0.462), (0.28, 0.49), (0.33, 0.482), (0.385, 0.497)]}, 'nahrawan-658': {}, 'karbala-680': {'lake': True, 'water': [(0.22, 0.165, 0.09, 0.06)]}}
+
+
+def fbm(shape, rng, octaves):
+    out = np.zeros(shape, np.float32)
+    for size, amp in octaves:
+        n = max(2, int(round(shape[0] / size)))
+        out += amp * cv2.resize(rng.normal(0, 1, (n, n)).astype(np.float32), (shape[1], shape[0]), interpolation=cv2.INTER_CUBIC)
+    return out
+
+
+def clear_modern(img, h, km, opt):
+    """Lay plain desert over streets, blocks, roads and fields on level ground; keep hills, groves and rivers."""
+    n = img.shape[0]; m = km * 1000 / n
+    sea = cv2.GaussianBlur((cv2.resize(h.astype(np.float32), (n, n)) < 1.5).astype(np.float32), (0, 0), 1.5) if h.min() > -100 else np.zeros((n, n), np.float32)
+    H = cv2.GaussianBlur(cv2.resize(h.astype(np.float32), (n, n), interpolation=cv2.INTER_CUBIC), (0, 0), 90 / m)
+    gy, gx = np.gradient(H, m)
+    level = 1 - np.clip((np.hypot(gx, gy) - 0.07) / 0.09, 0, 1)
+    f = img.astype(np.float32); void = cv2.dilate((cv2.medianBlur(f.max(-1), 5) < 14).astype(np.uint8), np.ones((9, 9), np.uint8)) * (cv2.resize(h.astype(np.float32), (n, n)) < 40)  # open sea without a picture
+    sea = np.maximum(sea, void); f = np.where(void[..., None] > 0, np.array([32, 48, 62], np.float32), f); r, g, b = f[..., 0], f[..., 1], f[..., 2]; lum = f.mean(-1)
+    green = ((g > r * 1.0) & (g > b * 1.08) & (lum < 150)).astype(np.float32)
+    water = ((b > r * 0.98) & (lum < 85)).astype(np.uint8)
+    water = cv2.morphologyEx(water, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)).astype(np.float32)
+    for x, y, rx, ry in opt.get('water', []):
+        Y, X = np.mgrid[0:n, 0:n] / n
+        water *= 1 - (((X - x) / rx) ** 2 + ((Y - y) / ry) ** 2 < 1)
+    # Broad sheets of water are reservoirs of the 20th century (Assad, Razzaza ...): no river here is a kilometre wide.
+    d = max(3, int((1000 if km < 50 else 1500) / m) | 1); lake = cv2.morphologyEx(((lum < 110) & (np.maximum(g, b) > r * 1.05) & bool(opt.get('lake'))).astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d)))
+    lake = cv2.dilate(lake, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d))).astype(np.float32)
+    if opt.get('bare'): lake = np.maximum(lake, cv2.dilate(np.maximum(green, water).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32))
+    water *= 1 - lake; green = green * (1 - lake)
+    for x, y, rx, ry in opt.get('water', []): green = green * (1 - (((X - x) / rx) ** 2 + ((Y - y) / ry) ** 2 < 1))
+    keep = np.clip(cv2.GaussianBlur(np.maximum(cv2.morphologyEx(green, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), cv2.dilate(water, np.ones((3, 3), np.uint8))), (0, 0), 1.0) * 1.5, 0, 1)
+    # How built over: fine contrast that does not come from the relief.
+    fine = lum - cv2.GaussianBlur(lum, (0, 0), 70 / m)
+    busy = np.sqrt(cv2.GaussianBlur(fine * fine, (0, 0), 260 / m))
+    w = np.clip((busy - 3.5) / 4.0, 0, 1) if not opt.get('all') else np.ones_like(lum)
+    w = cv2.GaussianBlur(w, (0, 0), 200 / m) * level * (1 - keep)
+    dry = [1 - np.clip(sum(((np.mgrid[0:n, 0:n][1] / n - x) / rx) ** 2 + ((np.mgrid[0:n, 0:n][0] / n - y) / ry) ** 2 for _ in (0,)), 0, 1) for x, y, rx, ry in opt.get('water', [])]
+    # The ground's own colour: the local mean of level, dry pixels without the darkest and brightest.
+    lo, hi = np.percentile(lum[level > 0.5], [12, 90]) if (level > 0.5).any() else (0, 255)
+    ok = ((level > 0.3) & (sea < 0.05) & (keep < 0.1) & (lum > lo) & (lum < hi)).astype(np.float32)
+    def mean(sig):
+        k = cv2.GaussianBlur(ok, (0, 0), sig / m)
+        return cv2.GaussianBlur(f * ok[..., None], (0, 0), sig / m), k
+    a, ka = mean(500); c, kc = mean(3000)
+    base = (a + c * 0.06 + cv2.GaussianBlur(f, (0, 0), 500 / m) * 2e-3) / (ka + kc * 0.06 + 2e-3)[..., None]
+    rng = np.random.default_rng(7)
+    curve = cv2.GaussianBlur(H, (0, 0), 400 / m) - H                                   # hollows gather paler sand, rises gravel
+    white = cv2.GaussianBlur(cv2.dilate(((f.min(-1) > 150) & (lum > base.mean(-1) + 25)).astype(np.float32), np.ones((5, 5))), (0, 0), 2) # tent cities, great roofs
+    tone = fbm((n, n), rng, [(1800 / m, 4.0), (600 / m, 3.0), (200 / m, 2.6), (70 / m, 2.4), (30 / m, 2.0)]) + np.clip(curve, -6, 6) * 1.1
+    ground = base * (1 + tone[..., None] / 135)
+    out = f * (1 - w[..., None]) + ground * w[..., None]
+    for d in [*dry, cv2.GaussianBlur(lake, (0, 0), 1.5) / 2, white / 2]:
+        q = np.clip(d * 3, 0, 1)[..., None] * (1 - keep)[..., None]; out = out * (1 - q) + ground * q
+    # Lone roads: thin dark or pale lines on what is left of the level ground.
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)); l8 = np.clip(out.mean(-1), 0, 255).astype(np.uint8)
+    line = ((cv2.morphologyEx(l8, cv2.MORPH_BLACKHAT, k) > 9) | (cv2.morphologyEx(l8, cv2.MORPH_TOPHAT, k) > 12)) & (level > 0.5) & (keep < 0.1) & (water < 0.5)
+    q = np.clip(cv2.GaussianBlur(cv2.dilate(line.astype(np.float32), np.ones((3, 3))), (0, 0), 1.0), 0, 1)[..., None]
+    out = out * (1 - q) + ground * q
+    if opt.get('river'):
+        P = np.array(opt['river'], np.float32) * n; t = np.linspace(0, len(P) - 1, 400); i = np.clip(t.astype(int), 0, len(P) - 2); u = (t - i)[:, None]
+        q0, q1, q2, q3 = P[np.maximum(i - 1, 0)], P[i], P[i + 1], P[np.minimum(i + 2, len(P) - 1)]
+        c = 0.5 * (2 * q1 + (q2 - q0) * u + (2 * q0 - 5 * q1 + 4 * q2 - q3) * u ** 2 + (3 * q1 - q0 - 3 * q2 + q3) * u ** 3)
+        line = np.zeros((n, n), np.uint8); cv2.polylines(line, [np.round(c * 16).astype(np.int32)], False, 1, 1, cv2.LINE_8, 4)
+        far = cv2.distanceTransform(1 - line, cv2.DIST_L2, 5) * m + fbm((n, n), rng, [(700 / m, 45), (250 / m, 25)])
+        for wide, col in ((430, (96, 98, 62)), (205, (168, 146, 104)), (165, (38, 52, 56))):       # reeds and thickets, sandbank, water
+            a = np.clip((wide - far) / max(m * 1.5, 30), 0, 1)[..., None] * (0.55 if wide == 430 else 1); out = out * (1 - a) + np.array(col, np.float32) * a
+    out = out * (1 - sea[..., None]) + f * sea[..., None]
+    return np.clip(out, 0, 255).astype(np.uint8), float(w.mean())
+
+
 def jpg_url(arr, q):
     b = io.BytesIO()
     Image.fromarray(arr).save(b, 'JPEG', quality=q, optimize=True, progressive=True)
@@ -168,6 +246,11 @@ def build(site, pool):
     elev_px = cv2.resize(hi, (INNER_PX, INNER_PX), interpolation=cv2.INTER_LINEAR)
     inner8, frac = soften_towns(inner8, elev_px)
     outer8 = np.clip(outer, 0, 255).astype(np.uint8)
+    if site['id'] in DESERT:
+        inner8, frac = clear_modern(np.clip(inner, 0, 255).astype(np.uint8), hi, INNER_KM, DESERT[site['id']])
+        # the wide picture round it: the same, and the reservoir lies in the same place at a smaller share
+        k = INNER_KM / OUTER_KM; o = {**DESERT[site['id']], 'water': [(0.5 + (x - 0.5) * k, 0.5 + (y - 0.5) * k, rx * k, ry * k) for x, y, rx, ry in DESERT[site['id']].get('water', [])], 'river': DESERT[site['id']].get('riverOut')}
+        outer8, _ = clear_modern(outer8, ho, OUTER_KM, o)
     # Sea floor is not wanted: the scene draws a water plane at 0 m.
     hi = np.maximum(hi, -40)
     ho = np.maximum(ho, -40)

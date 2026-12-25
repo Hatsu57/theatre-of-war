@@ -105,7 +105,7 @@ def main():
     if not os.path.exists(SRC):
         os.makedirs(os.path.dirname(SRC), exist_ok=True)
         q = 'data=[out:json][timeout:580][maxsize:1073741824];relation["empire"="hre"];out geom;'
-        subprocess.run(['curl', '-s', '-m', '600', '-A', 'TheatreOfWar-build/1.0', 'https://overpass-api.openhistoricalmap.org/api/interpreter',
+        subprocess.run(['curl', '-s', '-m', '600', '-A', 'map-build/1.0', 'https://overpass-api.openhistoricalmap.org/api/interpreter',
                         '--data-urlencode', q, '-o', SRC], check=True)
     rels = json.load(open(SRC))['elements']
     by_id = {r['id']: r for r in rels}

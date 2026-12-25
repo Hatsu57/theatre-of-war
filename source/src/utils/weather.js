@@ -12,7 +12,7 @@ export function recordedWeather(battle) {
   }).join(';');
   // Clauses about another time (the night before, after the battle, later in the campaign) set the
   // ground and sky, but not what was falling while the battle was fought.
-  const OTHER_TIME = /night before|overnight|before the battle|day before|previous (day|night)|after the battle|afterwards|later|delayed|wrecked|on the retreat|retreating/;
+  const OTHER_TIME = /nights? before|overnight|before the battle|day before|previous (day|night)|after the battle|afterwards|later|delayed|wrecked|on the retreat|retreating/;
   const clauses = text.split(';');
   const during = clauses.filter((c) => !OTHER_TIME.test(c)).join(';');
   // Ground can be wet from rain before the fight, never from rain that came after it.
@@ -25,7 +25,7 @@ export function recordedWeather(battle) {
   const snow = /\bsnow|frozen|\bice\b|icy|frost/.test(t) && !NOT('snow').test(t);
   const fog = /\bfog|mist|haze|smoke/.test(d) && !NOT('(fog|mist)').test(d);
   const rain = /\b(rain|downpour|drizzle|showers|thunderstorm|storm|sleet)/.test(d) && !NOT('rain').test(d);
-  const wet = rain || /\b(rain|downpour|thunderstorm|storm|mud|muddy|wet|soaked|flood|swollen|marsh|bog)/.test(w);
+  const wet = rain || (!/firmed the sand/.test(w) && /\b(rain|downpour|thunderstorm|storm|mud|muddy|wet|soaked|flood|swollen|marsh|bog)/.test(w)); // rain sinks into sand and leaves no puddles
   const dust = /\bdust|sand\b|sirocco|khamsin/.test(t);
   const overcast = rain || /overcast|cloud|grey|gray|gloom|dull|low ceiling/.test(d);
   // Wind, 0..1, only as strong as the record says: a gale or storm is full strength, "wind" or

@@ -256,7 +256,7 @@ export function landmarkMaterial({ layer = 'castle_wall_varriation', textureSize
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = lMetal;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec3 lT = normalize(vLT - normal * dot(vLT, normal)), lB = cross(normal, lT); normal = normalize(normal + lT * lN.x + lB * lN.y); }`)
+        { vec3 lT = vLT - normal * dot(vLT, normal); lT = dot(lT, lT) > 1e-3 ? normalize(lT) : normalize(cross(normal, vec3(0.31, 0.9, 0.17))); vec3 lB = cross(normal, lT); normal = normalize(normal + lT * lN.x + lB * lN.y); }`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n        reflectedLight.indirectDiffuse *= lAO;');
   };
   m.customProgramCacheKey = () => 'landmark';

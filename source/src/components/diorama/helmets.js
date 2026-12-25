@@ -50,19 +50,21 @@ const steel = M.steel, UNITS = {
   kalpak: () => [['m_kalpak', C('#3a2a1f'), M.fur, { dye: 5 }], ['m_kalpakb', C('#7a2a20'), M.cloth2, { dye: 4 }]],
   pill: (c) => [['m_pill', c.cap, M.felt, c.cap === c.plain ? { dye: 2 } : {}]],
   wound: () => [['m_pill', C('#6a5a46'), M.felt], ['m_wound', WHITE, M.cloth2]], // a felt cap with a cloth wound round it
+  imama: (c) => [['sarik', c.turban, M.cloth2, { tag: { hat: true } }], ['sarikcap', c.turban, M.cloth2, { tag: { hat: true } }]], // one length of cloth wound over the head, the Arab turban
+  shawl: (c) => [['m_hood', c.turban, M.cloth2, { ...OVER }], ['m_wound', c.turban, M.cloth2]], // a head cloth hanging to the shoulders, held by a second one wound round it
   turban: (c) => [['sarik', c.turban, M.cloth2, { tag: { hat: true } }], ['sarikcap', RED, M.felt, { tag: { hat: true } }]],
   turbanhelm: (c) => [['chichak', STEEL, steel, { tag: { hat: true } }], ['chichak', GILT, M.brass, { tag: { hat: true }, out: 0.0012, near: true, clip: (x, y) => y < 0.9385 || y > 0.9475 }], ['sarik', c.turban, M.cloth2, { tag: { hat: true } }], ['aventail', MAIL, M.mail, { tag: {} }]],
   collar: (c) => [['m_collar', c.collar, M.cloth2]],      // the quilted collar of the coat under the mail
   standard: () => [['m_collar', MAIL, M.mail]],           // a collar of mail, with plate
 };
 const SAME = { nasal: ['conic', 'nosebar'], furhat: ['furroll', 'furcrown'], wolf: ['conic', 'furroll'], open: ['basc', 'aven'], closed: ['basc', 'visor', 'aven'], helm: ['great', 'coif'], bare: [] };
-const COVERS = ['coif', 'aven', 'hood', 'nape', 'turbanhelm']; // what closes round the neck
+const COVERS = ['coif', 'aven', 'hood', 'shawl', 'nape', 'turbanhelm']; // what closes round the neck
 // What each hides of a beard: a = how far round from the middle of the face, h = height above the brow (body heights).
 // Each gives how far inside the covered part a point lies (above 0: covered).
 const oval = (top, bottom, wide) => { const mid = (top + bottom) / 2, half = (top - bottom) / 2; return (a, h) => (h > mid ? (a / wide - 1) * 0.055 : (Math.hypot(a / wide, (h - mid) / half) - 1) * half); };
 const side = (a0, low = -1) => (a, h) => Math.min((a - a0) * 0.055, h - low);
 const BEARD = {
-  coif: oval(0.0125, -0.0695, 0.74), aven: oval(0.01, -0.069, 0.66), hood: oval(0.015, -0.079, 0.8), nape: side(0.94), turbanhelm: side(0.9),
+  coif: oval(0.0125, -0.0695, 0.74), aven: oval(0.01, -0.069, 0.66), hood: oval(0.015, -0.079, 0.8), shawl: oval(0.015, -0.079, 0.8), nape: side(0.94), turbanhelm: side(0.9),
   galea: side(0.78, -0.07), ridge: side(0.8, -0.068), spangen: side(0.8, -0.064), burgo: side(0.62), pot: side(0.88), bevor: (a, h) => -0.028 - h, arming: side(1.0),
 };
 

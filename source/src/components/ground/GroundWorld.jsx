@@ -21,6 +21,7 @@ import { createGrass } from './grass.js';
 import { buildTreeKit, impostorMaterial } from './trees.js';
 import { speciesFor, pickSpecies } from './species.js';
 import { climateAt } from '../../utils/mapPaint.js';
+import { bareLand } from '../../utils/battleClimate.js';
 import { buildSiege, siegeFor } from './siegeSite.js';
 import { loadFiguresFor } from '../diorama/figureParts.js';
 import Pipeline from '../../render/Pipeline.jsx';
@@ -46,9 +47,10 @@ function atmosphereFor(battle) {
   const density = fog ? 1.6e-4 : dust ? 9e-5 : rain ? 7e-5 : overcast ? 5e-5 : 3.4e-5;
   // Summer drought browns the grass in the south.
   const dry = !wet && !snow && month >= 6 && month <= 9 ? (battle.lat < 44 ? 1 : battle.lat < 50 ? 0.5 : 0.2) : 0;
+  const bare = bareLand(battle);
   return {
-    month, dormant: dormancy(battle, month), trees: treeSeason(battle, month), wind, rain: rain ? 1 : 0,
-    fresh: snow ? 0 : Math.max(0, 1 - dormancy(battle, month)) * (1 - 0.85 * dry) * (month >= 4 && month <= 6 ? 1 : 0.5), // how green the grass is growing
+    bare, month, dormant: dormancy(battle, month), trees: treeSeason(battle, month), wind, rain: rain ? 1 : 0,
+    fresh: snow || bare > 0.5 ? 0 : Math.max(0, 1 - dormancy(battle, month)) * (1 - 0.85 * dry) * (month >= 4 && month <= 6 ? 1 : 0.5), // how green the grass is growing
     // Shell-hole fields where the ground was fought over by artillery for months.
     modern: battle.year >= 1900,
     crater: /verdun|somme|ypres|passchendaele/.test(battle.id) ? 0.8 : /stalingrad/.test(battle.id) ? 0.35 : battle.year >= 1914 && battle.year <= 1918 && battle.type !== 'naval' ? 0.25 : 0,
@@ -119,7 +121,7 @@ function Forest({ g, origin, isMobile, time, atmo, tier, exclude, extra, view })
   const far = useMemo(() => ({ value: 6500 }), []);
   // Species of the region (oak and beech in the north-west, olive and cypress in the south, palms
   // and scrub in the desert); wind from the recorded weather.
-  const flora = useMemo(() => speciesFor({ lat: g.meta.lat, lon: g.meta.lon, arid: climateAt(g.meta.lon, g.meta.lat).arid }), [g]);
+  const flora = useMemo(() => speciesFor({ lat: g.meta.lat, lon: g.meta.lon, arid: Math.max(climateAt(g.meta.lon, g.meta.lat).arid, atmo.bare > 0.5 ? 0.9 : 0) }), [g, atmo.bare]);
   const kit = useMemo(() => buildTreeKit(gl, { time, fade, light: { sky: atmo.haze, sun: atmo.sunColor }, species: flora.map((f) => f[0]), wind: { value: atmo.wind }, snow: !!atmo.snow, bare: atmo.trees.bare }), [gl, time, fade, atmo, flora]);
   const inSeason = useCallback((sp, tint, rand) => (!sp.deciduous ? tint : atmo.trees.bare ? [1, 0.95, 0.88].map((c) => c * (0.8 + rand() * 0.3) * (atmo.snow ? 1.25 : 1)) : atmo.trees.autumn ? autumnTint(tint, atmo.trees.autumn, rand, 0.9) : tint), [atmo]);
   useEffect(() => () => kit.dispose(), [kit]);
@@ -138,7 +140,7 @@ function Forest({ g, origin, isMobile, time, atmo, tier, exclude, extra, view })
       if (d2 > R * R || Math.abs(x) > g.hiHalf || Math.abs(z) > g.hiHalf) continue;
       const rgb = g.colorAt(x, z);
       const kind = classify(rgb);
-      const per = kind === 'forest' ? 3 : kind === 'grass' && rand() < 0.014 ? 1 : 0;
+      const per = kind === 'forest' ? 3 : kind === 'grass' && rand() < 0.014 ? 1 : atmo.bare > 0.5 && kind === 'bare' && rand() < 0.006 ? 1 : 0; // (desert: a lone acacia or thorn bush here and there)
       for (let k = 0; k < per; k++) {
         const px = x + (rand() - 0.5) * step, pz = z + (rand() - 0.5) * step;
         const e = g.elevation(px, pz);
@@ -151,7 +153,9 @@ function Forest({ g, origin, isMobile, time, atmo, tier, exclude, extra, view })
         const lin = (v) => Math.pow(v / 255, 2.2);
         const base = sp.leaf;
         const v = 0.8 + rand() * 0.4;
-        const tint = [0, 1, 2].map((i) => (base[i] * 0.6 + lin(rgb[i]) * 1.4 * 0.4) * v * 3);
+        // Only green pixels lend their colour: a palm standing on bright sand is no yellower for it.
+        const sand = Math.max(0, Math.min(1, (lin(rgb[0]) - lin(rgb[1]) * 0.98) * 14));
+        const tint = [0, 1, 2].map((i) => (base[i] * 0.6 + (lin(rgb[i]) * 1.4 * (1 - sand) + base[i] * 0.9 * sand) * 0.4) * v * 3);
         if (atmo.snow) { tint[0] = tint[0] * 0.5 + 0.45; tint[1] = tint[1] * 0.5 + 0.47; tint[2] = tint[2] * 0.5 + 0.5; }
         out.push({ x: px, z: pz, y: g.height(px, pz) - 0.3, d2, v: vi, h, w: h * (0.85 + rand() * 0.3), rot: rand() * 6.283, tint: inSeason(sp, tint, rand) });
       }
@@ -264,7 +268,7 @@ function Meadow({ g, mats, isMobile, time, atmo, tier, view }) {
   const grass = useMemo(() => createGrass({
     g, isMobile, time, classify, tint,
     light: { sun: atmo.sun, sunColor: atmo.sunColor, sky: atmo.haze, sunI: atmo.sunIntensity / 2.3, snow: atmo.snow },
-    season: { dry: atmo.dry > 0.4, month: atmo.month ?? 6, dormant: atmo.dormant || 0, fresh: atmo.fresh }, range: tier.grassRange, wind: atmo.wind,
+    season: { dry: atmo.dry > 0.4 || atmo.bare > 0.5, month: atmo.month ?? 6, dormant: atmo.dormant || 0, fresh: atmo.fresh }, range: tier.grassRange, wind: atmo.wind,
   }), [g, isMobile, time, atmo, tier.grassRange, tint]);
   useEffect(() => () => grass.dispose(), [grass]);
   useFrame((state) => {

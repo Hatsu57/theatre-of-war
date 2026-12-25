@@ -20,6 +20,7 @@ import { rampartMaterial } from './wallPbr.js';
 import { recordedWeather, fieldOf } from '../../utils/weather.js';
 import { cloister, market } from '../landmarks/cities.js';
 import { hagiaSophia, stStephens, cathedral, basilica, castle, stAngelo, mosque, haram, sepulchre, russian } from '../landmarks/monuments.js';
+import { clanQuarter } from '../landmarks/arabia.js';
 import { landmarkMaterial } from '../landmarks/mason.js';
 import { placeBuilding } from '../landmarks/place.js';
 import { LAND_WALL, MARMARA, HORN } from './seaWalls.js';
@@ -54,6 +55,8 @@ const SITES = {
   'acre-1799': { centre: [35.0690, 32.9230], r: 380, curtain: 10.5, camp: 80, defender: 'A', marks: [{ build: (k) => mosque(k, { r: 9, minarets: 1, mh: 42 }), at: [35.0705, 32.9235], b: 180, r: 42 }, { build: (k) => cloister(k, { w: 56, d: 44, h: 11, col: '#cbb68c' }), at: [35.0697, 32.9205], b: 200, r: 38 }, stalls([35.0690, 32.9226])] },
   'jerusalem-1099': { centre: [35.2330, 31.7780], r: 480, camp: 330, defender: 'B', marks: [{ build: haram, floors: [[-154, 130, -255, 215, -3], [-65, 65, -77.5, 77.5, 0]], rise: 25, plinth: false, at: [35.2354, 31.7780], b: 0, r: 175, rect: [165, 250] }, { build: sepulchre, at: [35.2296, 31.7785], b: 90, r: 52 }, { build: (k) => castle(k, { w: 74, d: 40, h: 12, towers: 'square', tr: 7, th: 20, keep: null, gate: 'square', ranges: 0, col: '#cbb68c' }), at: [35.2280, 31.7761], b: 90, r: 50 }, stalls([35.2318, 31.7768], 10)] },
   'antioch-1098': { centre: [36.1650, 36.2050], r: 1200, camp: 300, defender: 'B', marks: [{ build: (k) => castle(k, { w: 70, d: 44, h: 11, tr: 5, th: 17, keep: [12, 20, 10, 4], ranges: 0 }), at: [36.1750, 36.1985], crest: 420, rise: 14, b: 300, r: 54 }] },
+  // Ta'if: a small walled town of tower houses in its gardens. One stone-thrower is recorded, and a siege of two to four weeks.
+  'taif-630': { centre: [40.4125, 21.2705], r: 230, curtain: 7, camp: 200, defender: 'B', engines: 1, tents: 380, marks: [{ build: clanQuarter, plinth: false, at: [40.4125, 21.2705], b: 20, r: 40 }] },
   'smolensk-1812': { centre: [32.0505, 54.7828], r: 900, curtain: 13, brick: true, camp: 220, defender: 'B', marks: [{ build: (k) => russian(k, { w: 40, d: 52, h: 37, r: 5.4, col: '#9db3a0', gold: true }), at: [32.0560, 54.7884], b: 90, r: 48 }, stalls([32.0525, 54.7850])] },
 };
 
@@ -341,7 +344,7 @@ export function buildSiege(g, battle, { isMobile, time = { value: 0 }, textureSi
   let siege53 = null;
   if (front.length) {
     // Engines before the walls: guns from the 15th century, stone-throwers and towers before.
-    const guns = year >= 1420, nE = guns ? (year === 1453 ? 26 : 16) : year >= 1100 ? 12 : 8, spots = [];
+    const guns = year >= 1420, nE = site.engines ? site.engines : guns ? (year === 1453 ? 26 : 16) : year >= 1100 ? 12 : 8, spots = [];
     siege53 = theo && year === 1453 ? ottomanSiege1453({ g, toXZ, H, land, lim, rand, front, camp, W, solids, outsideLand, galataPoly: city.galataPoly, isMobile, nE, spots }) : null;
     if (!spots.length) for (let i = 0; i < nE; i++) {
       const f = front[Math.floor(((i + 0.5) / nE) * front.length)];
@@ -352,7 +355,7 @@ export function buildSiege(g, battle, { isMobile, time = { value: 0 }, textureSi
     }
     for (const e of spots) { engines.push(e); for (const [x, z, r] of camp.engine(e.kind, e.x, e.z, e.yaw)) crews.push({ x, z, r }); }
     // The camp: units in rows of tents on either side of lanes, an officer's pavilion at the head of each.
-    const nT = isMobile ? 420 : year === 1453 ? 1500 : 1100, plainHue = ottomanCamp ? ['#e6dfcd', '#e2d9c4', '#ded6c4'] : ['#ddd2b8', '#d5c8a8', '#cfc3a6'], rankHue = ottomanCamp ? ['#8f2a22', '#2f5a42', '#8f2a22', '#c9b88e'] : ['#8a3329', '#b9a067', '#2f4a6b', '#cdbf9c'];
+    const nT = site.tents ? site.tents : isMobile ? 420 : year === 1453 ? 1500 : 1100, plainHue = ottomanCamp ? ['#e6dfcd', '#e2d9c4', '#ded6c4'] : ['#ddd2b8', '#d5c8a8', '#cfc3a6'], rankHue = ottomanCamp ? ['#8f2a22', '#2f5a42', '#8f2a22', '#c9b88e'] : ['#8a3329', '#b9a067', '#2f4a6b', '#cdbf9c'];
     let placed = 0, t = 0;
     while (placed < nT && t++ < 500) {
       const f = front[Math.floor(rand() * front.length)], d = 440 + rand() * 1000, ccx = f.x + f.nx * d + f.tx * (rand() - 0.5) * 160, ccz = f.z + f.nz * d + f.tz * (rand() - 0.5) * 160;

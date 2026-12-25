@@ -57,6 +57,23 @@ export function ottomanKit(year) {
   jan.outfit = { ...jan.outfit, ...(guns ? late : { styles: [{ ...BOW, opt: 6 }, { ...POLE, opt: 7, share: 0.4 }], extras: ARMS.bow.extras }) };
   return { ...jan, by: { inf: jan, arch: guns ? jan : TROOPS.azab('bow'), cav: TROOPS.sipahi(), crew: TROOPS.topcu(TOOLS) } };
 }
+/**
+ * Arab tribesmen of the 7th century: a long shirt of undyed or home-dyed wool or cotton, girded for walking,
+ * a cloth wound round the head, sandals. Shields of hide, spears, straight swords carried on a baldric, plain
+ * bows. Mail and helmets were costly and passed on or lent: few men had them (the sources count 700 coats
+ * of mail among 3,000 Meccans at Uhud), more after the conquests. alt: the other side of a civil war.
+ */
+export function arabKit(year, alt = false) {
+  const late = year >= 640, dyes = alt ? ['#5b4632', '#39465a', '#7d5a30', '#6e3626', '#38332c', '#8a7048'] : ['#ddd3bc', '#cbbd99', '#b9a67c', '#e3dbc8', '#9c8a66', '#c2ad86'];
+  const cloth = alt ? C('#4a4338') : C('#e4dccb'), hide = C(alt ? '#5a3a24' : '#80603c'), sandal = { type: 'ankle', col: C('#6b4a30') };
+  const base = (o, mail) => ({ coat: C(alt ? '#5b4632' : '#d6cbb0'), legs: C('#cdbf9f'), head: 'turban', headCol: cloth, armour: mail ? 'mail' : null, armourCol: MAIL,
+    outfit: { wear: 'tunic', skirt: 'plain', hem: 0.24, wide: true, belt: LEATHER, dyes, hose: ['#cdbf9f', '#b9a67c', '#8c7a5a', '#d9d0ba'], face: [0.72, 0.16], boots: sandal, ...o } });
+  const shield = { shape: 'targe', col: hide, rim: LEATHER }, sword = { style: STYLE.roman, weapon: 'sword' };
+  const inf = base({ men: [['imama', late ? 0.36 : 0.42, 0], ['shawl', 0.26, 0], ['bare', 0.12, 0], ['conic+nape', late ? 0.26 : 0.18, 1]], shield, styles: [{ ...SPEAR, opt: 6 }, { ...sword, opt: 7, share: 0.38 }], extras: [['swordHip']] }, true);
+  const arch = base({ men: [['imama', 0.4, 0], ['shawl', 0.35, 0], ['bare', 0.25, 0]], styles: [{ style: STYLE.bow, weapon: 'bow' }], extras: [['quiver'], ['melee', 'sidearm']] }, false);
+  const cav = base({ men: [['imama', late ? 0.25 : 0.35, 0], ['shawl', late ? 0.15 : 0.2, 0], ['conic+nape', late ? 0.6 : 0.45, 1]], shield, styles: [{ style: STYLE.lance, weapon: 'lance', opt: 5 }], extras: [['melee', 'sidearm'], ['swordHip']] }, true);
+  return { ...inf, by: { inf, arch, cav, crew: { ...arch, outfit: { ...arch.outfit, styles: TOOLS, extras: [] } } } };
+}
 export const azabKit = () => { const a = TROOPS.azab('spear'); return { ...a, by: { inf: a, arch: TROOPS.azab('bow'), cav: TROOPS.sipahi(), crew: a } }; };
 
 /** Body, head, arms and gear from an outfit: what figureSpec() returns for the troops above. */

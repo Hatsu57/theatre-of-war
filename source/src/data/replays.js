@@ -19,6 +19,7 @@ import part9 from './replays/part9.js';
 import part10 from './replays/part10.js';
 import part11 from './replays/part11.js';
 import part12 from './replays/part12.js';
+import part13 from './replays/part13.js';
 
 const u = (id, side, label, kind, x, y) => ({ id, side, label, kind, at: [x, y] });
 
@@ -617,7 +618,7 @@ const BASE = {
       u('chu', 'A', '8th Guards Army (Chuikov)', 'inf', 0.55, 0.25),
       u('g9', 'B', '9th Army (Busse)', 'inf', 0.38, 0.2),
       u('g4', 'B', '4th Panzer Army', 'armor', 0.35, -0.6),
-      u('gber', 'B', 'Berlin garrison (Weidling)', 'fort', -0.2, 0.1),
+      u('gber', 'B', 'Berlin garrison (Weidling)', 'fort', -0.17, 0.17),
       u('wenck', 'B', '12th Army (Wenck)', 'inf', -0.85, -0.05),
     ],
     phases: [
@@ -629,6 +630,6 @@ const BASE = {
   },
 };
 
-export const REPLAYS = layRivers({ ...BASE, ...part1, ...part2, ...part3, ...part4, ...part5, ...part6, ...part7, ...part8, ...part9, ...part10, ...part11, ...part12 });
+export const REPLAYS = layRivers({ ...BASE, ...part1, ...part2, ...part3, ...part4, ...part5, ...part6, ...part7, ...part8, ...part9, ...part10, ...part11, ...part12, ...part13 });
 
 export const hasReplay = (id) => Boolean(REPLAYS[id]);

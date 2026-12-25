@@ -89,6 +89,7 @@ export const SPECIES = {
  * steppe birch, poplar and oak in its gullies; the north pine, spruce and birch.
  */
 export function speciesFor({ lat, lon, arid = 0 }) {
+  if (lat > 34.5 && lat < 37.6 && lon > 37.5 && lon < 48) return [['poplar', 0.45], ['scrub', 0.35], ['scrub2', 0.2]]; // the upper Euphrates and Jazira: too cold for dates
   if (arid > 0.8 || (lat < 31.5 && lon > -12)) return [['palm', 0.35], ['scrub', 0.4], ['scrub2', 0.25]];
   if (lat < 37 && lon > 20) return [['olive', 0.4], ['cypress', 0.15], ['palm', 0.15], ['scrub', 0.3]];
   if (lat < 37) return [['olive', 0.4], ['cypress', 0.15], ['palm', 0.1], ['stonePine', 0.15], ['scrub', 0.2]];
