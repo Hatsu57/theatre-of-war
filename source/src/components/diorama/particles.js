@@ -13,6 +13,7 @@ const VERT = /* glsl */ `
   varying vec3 vColor;
   varying vec2 vRnd;
   varying float vAge;
+  varying float vLod;
   void main() {
     vAge = aAge;
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -23,7 +24,10 @@ const VERT = /* glsl */ `
     gl_Position.z = nr.z / nr.w * gl_Position.w;
     vRnd = vec2(aSeed * 6.2832, aSeed * 57.0);
     gl_PointSize = aSize * uScale / max(0.05, -mv.z);
-    vAlpha = aAlpha;
+    vLod = clamp(log2(91.0 / max(gl_PointSize, 1.0)), 0.0, 5.0);
+    // A puff that would fill the whole view thins out as it comes to the eye.
+    vAlpha = aAlpha * smoothstep(0.3, 1.0, -mv.z / max(aSize, 0.0001));
+    if (vAlpha < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; }
     vColor = aColor;
   }
 `;
@@ -32,20 +36,13 @@ const FRAG = /* glsl */ `
   varying vec3 vColor;
   varying vec2 vRnd;
   varying float vAge;
+  varying float vLod;
   uniform float uSoft;
   uniform float uPuff;
   uniform vec3 uLit;
-  float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
-  // How thick the cloud is at p: a leaning oval whose edge is pushed in and out by its own billows,
-  // and which wears away into wisps as it ages.
-  float cloud(vec2 p, float c, float s, float fine) {
-    vec2 t = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-    vec2 q = t * vec2(1.5, 2.1) + vRnd.y;
-    q += (vec2(vn(q * 1.3 + 11.0), vn(q * 1.3 + 23.0)) - 0.5) * 0.75 + vAge * 0.6;
-    float n = vn(q) * 0.56 + vn(q * 2.17 + 7.1) * 0.3 + (fine > 0.5 ? vn(q * 4.6 + 3.7) * 0.14 : 0.07), e = length(t * vec2(1.0, 1.35 + 0.35 * fract(vRnd.y)));
-    return smoothstep(0.0, 1.15, (n - 0.3 - 0.2 * vAge) * 1.7 + 0.62 - e * 0.85) * (1.0 - smoothstep(0.55, 1.0, length(p)));
-  }
+  uniform sampler2D uBillow;
+  /** The billows of cloud number k at p (puffSheet below); the picture holds how thick it is before age wears it away. */
+  float billow(vec2 p, float k) { vec2 c = vec2(mod(k, 4.0), floor(k / 4.0)); return textureLod(uBillow, (c + clamp(p / 2.8 + 0.5, 0.01, 0.99)) / 4.0, vLod).r * 3.0 - 1.2; }
   void main() {
     vec2 p = gl_PointCoord * 2.0 - 1.0;
     float r = dot(p, p);
@@ -54,15 +51,40 @@ const FRAG = /* glsl */ `
     float lit = 1.0;
     if (uPuff > 0.5) {
       // Smoke, with light from above: thick below a thick part is in shade.
-      float c = cos(vRnd.x), s = sin(vRnd.x), d = cloud(p, c, s, 1.0), u = cloud(p + vec2(0.12, -0.3), c, s, 0.0);
+      // As it ages it turns from one shape into another.
+      vec2 m = vec2(fract(vRnd.y * 3.0) > 0.5 ? -p.x : p.x, p.y), up = vec2(0.12, -0.3);
+      float k0 = mod(floor(vRnd.y), 16.0), k1 = mod(k0 + 5.0, 16.0), wear = 0.34 * vAge;
+      float d = smoothstep(0.0, 1.15, mix(billow(m, k0), billow(m, k1), vAge) - wear) * (1.0 - smoothstep(0.55, 1.0, sqrt(r)));
+      float u = smoothstep(0.0, 1.15, mix(billow(m + up, k0), billow(m + up, k1), vAge) - wear) * (1.0 - smoothstep(0.55, 1.0, length(p + up)));
       a = vAlpha * d;
       lit = clamp(1.06 - 0.62 * u + 0.35 * (d - u) - 0.1 * vAge - 0.14 * p.y + 0.12 * (fract(vRnd.y * 7.0) - 0.5), 0.5, 1.1);
     }
+    if (a < 0.003) discard;
     // Colours here are linear light: white smoke is held back so its shading is not washed out.
     float w = uPuff * smoothstep(0.4, 0.95, dot(vColor, vec3(0.333)));
     gl_FragColor = vec4(vColor * (1.0 - 0.4 * w) * lit * uLit, a);
   }
 `;
+
+let sheet = null;
+/** Sixteen clouds, drawn once: a leaning oval each, whose edge is pushed in and out by its own billows. */
+function puffSheet() {
+  if (sheet) return sheet;
+  const N = 128, W = N * 4, D = new Uint8Array(W * W), fr = (v) => v - Math.floor(v);
+  const G = new Float32Array(256 * 256).map((_, i) => fr(Math.sin(i * 12.9898 + 78.233) * 43758.5453));
+  const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const a = i & 255, b = (i + 1) & 255, c = (j & 255) << 8, d = ((j + 1) & 255) << 8; return (G[a + c] * (1 - f) + G[b + c] * f) * (1 - g) + (G[a + d] * (1 - f) + G[b + d] * f) * g; };
+  for (let k = 0; k < 16; k++) {
+    const an = k * 2.39996, c = Math.cos(an), s = Math.sin(an), o = 17.3 * k + 3, w = 1.35 + 0.35 * fr(k * 0.618);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const px = ((x + 0.5) / N - 0.5) * 2.8, py = ((y + 0.5) / N - 0.5) * 2.8, tx = c * px - s * py, ty = s * px + c * py; let qx = tx * 1.5 + o, qy = ty * 2.1 + o;
+      const ax = vn(qx * 1.3 + 11, qy * 1.3 + 11), ay = vn(qx * 1.3 + 23, qy * 1.3 + 23); qx += (ax - 0.5) * 0.75; qy += (ay - 0.5) * 0.75;
+      const n = vn(qx, qy) * 0.56 + vn(qx * 2.17 + 7.1, qy * 2.17 + 7.1) * 0.3 + vn(qx * 4.6 + 3.7, qy * 4.6 + 3.7) * 0.14, h = (n - 0.3) * 1.7 + 0.62 - Math.hypot(tx, ty * w) * 0.85;
+      D[((k >> 2) * N + y) * W + (k & 3) * N + x] = Math.max(0, Math.min(255, ((h + 1.2) / 3) * 255));
+    }
+  }
+  sheet = new THREE.DataTexture(D, W, W, THREE.RedFormat, THREE.UnsignedByteType); sheet.unpackAlignment = 1; sheet.minFilter = THREE.LinearMipmapLinearFilter; sheet.magFilter = THREE.LinearFilter; sheet.generateMipmaps = true; sheet.needsUpdate = true;
+  return sheet;
+}
 
 export class ParticlePool {
   constructor(capacity, additive = false) {
@@ -95,10 +117,11 @@ export class ParticlePool {
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: FRAG,
-      uniforms: { uScale: { value: 400 }, uSoft: { value: additive ? 2.0 : 1.4 }, uPuff: { value: additive ? 0 : 1 }, uLit: { value: new THREE.Color(1, 1, 1) } },
+      uniforms: { uScale: { value: 400 }, uSoft: { value: additive ? 2.0 : 1.4 }, uPuff: { value: additive ? 0 : 1 }, uBillow: { value: puffSheet() }, uLit: { value: new THREE.Color(1, 1, 1) } },
       transparent: true,
       depthWrite: false,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      // Alpha in the picture says how much contact shade a thing takes (RenderPipeline.js): what is seen through smoke takes less.
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor,
     });
     this.points = new THREE.Points(g, this.material);
     this.points.frustumCulled = false;

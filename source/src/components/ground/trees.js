@@ -264,14 +264,15 @@ function bakeImpostors(gl, variants, barkMats, leafMats, light, existing) {
  * Camera-facing impostors. Instances: translation = tree base, scale (w, h, w). Attributes aVariant
  * (species column) and aTint (foliage colour). opts.fade3d: fade by 3D rather than ground distance.
  */
-export function impostorMaterial(atlas, uFade, time, uFar = { value: 1e9 }, { fade3d = false, eye = null, depth = false, bright = 1, cut = 0.45 } = {}) {
+export function impostorMaterial(atlas, uFade, time, uFar = { value: 1e9 }, { fade3d = false, eye = null, depth = false, bright = 1, cut = 0.45, sun = null } = {}) {
   const E = IMPOSTOR.elev;
   const EYE = eye ? 'uEye' : 'cameraPosition';
+  const bare = cut < 0.3;
   return new THREE.ShaderMaterial({
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uAtlas: { value: atlas.texture }, uCount: { value: atlas.texture.userData.count }, uRows: { value: E.length },
-      uFade, uTime: time, uFar, uEye: eye || { value: new THREE.Vector3() },
+      uSunDir: { value: sun ? sun.clone().normalize() : new THREE.Vector3(0.35, 0.75, 0.55).normalize() }, uFade, uTime: time, uFar, uEye: eye || { value: new THREE.Vector3() },
     },
     fog: !depth,
     vertexShader: /* glsl */ `
@@ -284,7 +285,7 @@ export function impostorMaterial(atlas, uFade, time, uFar = { value: 1e9 }, { fa
       varying float vD;
       uniform float uCount;
       uniform float uTime;
-      uniform vec3 uEye;
+      uniform vec3 uEye; uniform vec3 uSunDir; varying vec3 vSunL; varying vec3 vCrown;
       #include <common>
       #include <fog_pars_vertex>
       #include <logdepthbuf_pars_vertex>
@@ -312,7 +313,7 @@ export function impostorMaterial(atlas, uFade, time, uFar = { value: 1e9 }, { fa
           + right * (position.x + sway) * ${(2 * IMPOSTOR.hs).toFixed(3)} * sx
           + up * (position.y - 0.5) * ${(2 * IMPOSTOR.hs).toFixed(3)} * sy;
         vUv = vec2((uv.x + aVariant) / uCount, uv.y);
-        vTint = aTint;
+        vTint = aTint; vSunL = vec3(dot(uSunDir, right), dot(uSunDir, up), dot(uSunDir, d)); vCrown = vec3(uv.x * 2.0 - 1.0, uv.y * 2.0 - 1.0, fract(sin(dot(b.xz, vec2(12.99, 78.23))) * 437.58));
         vD = ${fade3d ? `length(b - ${EYE})` : `length(b.xz - ${EYE}.xz)`};
         vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
         gl_Position = projectionMatrix * mvPosition;
@@ -329,7 +330,9 @@ export function impostorMaterial(atlas, uFade, time, uFar = { value: 1e9 }, { fa
       varying float vRow0;
       varying float vRowT;
       varying vec3 vTint;
-      varying float vD;
+      varying float vD; varying vec3 vSunL; varying vec3 vCrown;
+      float lh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      float ln(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lh(i), lh(i + vec2(1.0, 0.0)), f.x), mix(lh(i + vec2(0.0, 1.0)), lh(i + vec2(1.0, 1.0)), f.x), f.y); }
       #include <common>
       #include <packing>
       #include <fog_pars_fragment>
@@ -346,14 +349,20 @@ export function impostorMaterial(atlas, uFade, time, uFar = { value: 1e9 }, { fa
         // Shrunk to a few pixels a crown's leaves average out with the gaps between them: without this the
         // foliage of far trees falls below the cut and only the bare trunk is left standing.
         t.rgb /= max(t.a, 0.08); // the atlas is empty (black) between the leaves: take that out of the average
-        t.a *= 1.0 + 0.3 * vLod;
+        float raw = t.a; t.a *= 1.0 + ${bare ? '1.6' : '0.3'} * vLod;
+        // Boughs: clumps of leaf catch the light and hold shade between them, and the outline stays ragged however far off.
+        vec2 bq = vCrown.xy * 5.5 + vCrown.z * 40.0; float bough = ln(bq) * 0.6 + ln(bq * 2.3 + 7.0) * 0.4, soft = smoothstep(0.6, 2.2, vLod);
+        t.a += (bough - 0.55) * 0.75 * soft${bare ? ' * smoothstep(0.35, 0.7, raw)' : ''}; // (twigs without leaves have no boughs of foliage)
         if (t.a < ${cut.toFixed(2)}) discard;
         float k = smoothstep(uFade.x, uFade.y, vD) * (1.0 - smoothstep(uFar * 0.85, uFar, vD));
         if (ditherHash(gl_FragCoord.xy) > k) discard;
-        ${depth ? 'gl_FragColor = packDepthToRGBA(gl_FragCoord.z);' : `gl_FragColor = vec4(t.rgb * vTint * ${bright.toFixed(2)}, 1.0);
+        ${depth ? 'gl_FragColor = packDepthToRGBA(gl_FragCoord.z);' : `vec3 crownN = vec3(vCrown.x * 1.25, vCrown.y * 1.1 - 0.1, 0.0); crownN.xy += (vec2(ln(bq + 0.35), ln(bq + vec2(3.1, 0.6))) - 0.5) * 0.9; crownN.z = sqrt(max(0.08, 1.0 - dot(crownN.xy, crownN.xy)));
+        float sunK = clamp(dot(normalize(crownN), vSunL) * 0.7 + 0.35, 0.0, 1.0), shadeK = (0.62 + 0.62 * sunK) * (0.82 + 0.24 * smoothstep(-0.8, 0.5, vCrown.y)) * mix(1.0, 0.72 + 0.56 * bough, 0.3 + 0.7 * soft);
+        gl_FragColor = vec4(t.rgb * vTint * mix(vec3(0.86, 0.96, 1.12), vec3(1.1, 1.02, 0.86), sunK) * shadeK * ${bright.toFixed(2)}, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        #include <fog_fragment>`}
+        #include <fog_fragment>
+        ${bare ? '#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * 0.72, (1.0 - smoothstep(0.08, 0.6, raw)) * 0.75 * smoothstep(0.8, 2.4, vLod));\n #endif // bare twigs far off are a thin grey veil' : ''}`}
       }`,
   });
 }

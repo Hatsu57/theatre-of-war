@@ -67,8 +67,8 @@ export default function Pipeline({ mode, view = {}, numbers = null }) {
     let live = true;
     loadSkyEnvironment(gl).then((env) => {
       if (!live) return;
-      scene.environment = env;
-      scene.environmentIntensity = [0.12, 0.18, 0.25, 0.3][n.gi] * (mode === 'ground' ? 0.7 : 1);
+      scene.environment = scene.userData.skyEnv || env; // the ground view brings its own sky (render/clouds.js)
+      scene.environmentIntensity = scene.userData.skyEnv ? [0.45, 0.52, 0.6, 0.65][n.gi] : [0.12, 0.18, 0.25, 0.3][n.gi] * (mode === 'ground' ? 0.7 : 1);
     }).catch((e) => console.warn('sky environment', e));
     return () => { live = false; scene.environment = null; };
   }, [gl, scene, mode, n.gi]);

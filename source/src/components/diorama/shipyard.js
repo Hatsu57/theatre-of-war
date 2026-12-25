@@ -86,6 +86,7 @@ class Yard {
 
   /** A man about 1.7 m tall: legs, coat, arms, head and headgear. */
   man(x, y, z, yaw, coat, { hat = C.dark, k = K.MAN, sit = false, legs = C.dark } = {}) {
+    if (this.berths && !sit) { this.berths.push([x, y, z, yaw]); return; } // a real figure stands here (fieldFleet.js)
     const A = [x, y, z], s = Math.sin(yaw), c = Math.cos(yaw), at = (X, Y, Z) => [x + X * c + Z * s, y + Y, z - X * s + Z * c], o = { k, anchor: A }, sk = [0.55, 0.36, 0.25];
     const rod = (p, q, r0, r1, col, n = 5, cap = false) => this.rod(at(...p), at(...q), r0, r1, col, { ...o, n, cap }), b = sit ? 0 : 0.82, st = this.rnd() * 0.12;
     if (!sit) for (const e of [-1, 1]) rod([e * 0.13, 0, e * st], [e * 0.1, b, 0], 0.08, 0.12, legs, 4);
@@ -425,7 +426,13 @@ function threeMaster(b, o) {
 function turret(b, z, y, w, l, n, dir, len, col, { x = 0, hh = 2.3, cal = 0.5, barb = 0 } = {}) {
   const A = [x, y, z], o = { k: dir > 0 ? K.TURRET : K.TURRET + 0.2, anchor: A };
   b.rod([x, y - 2.4 - barb, z], [x, y, z], w * 0.46, w * 0.46, col, { n: 14, k: K.STEEL });
-  b.box(x, y + hh / 2, z - dir * l * 0.06, w, hh, l, col, { ...o, taper: 0.9 }); b.box(x, y + hh * 0.42, z + dir * l * 0.5, w * 0.86, hh * 0.8, l * 0.16, col, { ...o, taper: 0.9 });
+// An eight-sided gunhouse: sloped face plate, sides leaning in, a flat roof with sighting hoods and a rangefinder.
+  const lo = [[0.33, 0.5], [0.5, 0.2], [0.5, -0.3], [0.33, -0.58]], hi = [[0.29, 0.27, 0.86], [0.44, 0.1, 1], [0.44, -0.28, 1], [0.29, -0.52, 1]], Q = (p, s, h) => [x + s * p[0] * w, y + h * hh, z + dir * p[1] * l];
+  const base = [...lo.map((p) => Q(p, 1, 0)), ...[...lo].reverse().map((p) => Q(p, -1, 0))], top = [...hi.map((p) => Q(p, 1, p[2])), ...[...hi].reverse().map((p) => Q(p, -1, p[2]))], mid = [x, y + hh * 0.4, z];
+  const face = (P, tone = 1) => { const [A0, B0, C0] = P, u = B0.map((v, i) => v - A0[i]), t = C0.map((v, i) => v - A0[i]); let N = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]]; const L = Math.hypot(...N) || 1, c = [0, 1, 2].map((i) => P.reduce((q, p) => q + p[i], 0) / P.length - mid[i]), out = N[0] * c[0] + N[1] * c[1] + N[2] * c[2] > 0 ? 1 : -1; N = N.map((v) => (v / L) * out); const id = P.map((p) => b.v(p, N, col.map((v) => v * tone), o.k, A, [p[2] + p[0] * 0.5, p[1]])); for (let i = 1; i < P.length - 1; i++) b.i.push(...(out > 0 ? [id[0], id[i], id[i + 1]] : [id[0], id[i + 1], id[i]])); };
+  for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; face([base[i], base[j], top[j], top[i]], 0.97); } face(top, 1.04);
+  if (w > 5) { for (const s of [1, -1]) b.box(x + s * w * 0.28, y + hh * 1.08, z + dir * l * 0.02, w * 0.1, hh * 0.22, l * 0.12, col, { ...o, taper: 0.8 }); b.rod([x - w * 0.42, y + hh * 1.12, z - dir * l * 0.36], [x + w * 0.42, y + hh * 1.12, z - dir * l * 0.36], 0.32, 0.32, col, { ...o, n: 7, cap: true }); b.box(x, y + hh * 1.08, z - dir * l * 0.36, w * 0.2, hh * 0.24, 1, col, o); }
+  for (let i = 0; i < n; i++) { const X = x + (i - (n - 1) / 2) * w * (n > 2 ? 0.27 : 0.34); b.rod([X, y + hh * 0.46, z + dir * l * 0.36], [X, y + hh * 0.56, z + dir * l * 0.56], cal * 1.7, cal * 1.35, col.map((v) => v * 0.8), { ...o, n: 8, cap: true }); } // canvas and collars where the barrels come out
   for (let i = 0; i < n; i++) { const X = x + (i - (n - 1) / 2) * w * (n > 2 ? 0.27 : 0.34), a = [X, y + hh * 0.5, z + dir * l * 0.5], m = [X, y + hh * 0.5 + len * 0.05, z + dir * (l * 0.5 + len * 0.45)], e = [X, y + hh * 0.5 + len * 0.1, z + dir * (l * 0.5 + len)]; b.rod(a, m, cal * 1.1, cal * 0.85, col, { ...o, n: 7 }); b.rod(m, e, cal * 0.8, cal * 0.55, col, { ...o, n: 7, cap: C.black }); }
 }
 
@@ -437,9 +444,9 @@ function steel(b, o) {
   plank(b, h, [[{ y: 0.15 }, { y: 0.9 }, C.black], [{ y: 0.9 }, { y: F, s: 1 }, P]], { nu: detail ? 60 : 26, k: K.STEEL, bottom: rgb('#5a1f1a') });
   deck(b, h, (t) => r(t) - 0.15, 0.005, 0.99, dk, o.woodDeck === false ? K.STEEL : K.WOOD);
   for (const s of [1, -1]) for (let i = 0; i < 40; i++) { const t = lerp(0.03, 0.97, i / 40); if (detail && i % 2 === 0) { const p = h.at(t, r(t), s); b.rod(p, [p[0], p[1] + 1.1, p[2]], 0.09, 0.09, P, { n: 3, k: K.STEEL }); } }
-  for (const s of [1, -1]) for (let i = 0; i < 20; i++) { const a = lerp(0.03, 0.97, i / 20), c = lerp(0.03, 0.97, (i + 1) / 20), p = h.at(a, r(a), s), q = h.at(c, r(c), s); b.line([p[0], p[1] + 1.1, p[2]], [q[0], q[1] + 1.1, q[2]], 0.06, P); }
+  for (const s of [1, -1]) for (let i = 0; i < 20; i++) { const a = lerp(0.03, 0.97, i / 20), c = lerp(0.03, 0.97, (i + 1) / 20), p = h.at(a, r(a), s), q = h.at(c, r(c), s); b.line([p[0], p[1] + 1.1, p[2]], [q[0], q[1] + 1.1, q[2]], 0.06, P); if (detail) b.line([p[0], p[1] + 0.6, p[2]], [q[0], q[1] + 0.6, q[2]], 0.045, P); }
   // Portholes and the anchor.
-  if (detail) for (const s of [1, -1]) for (let i = 0; i < 26; i++) { const t = lerp(0.1, 0.92, i / 26), p = h.at(t, r(t) - 1.9, s); b.box(p[0], p[1], p[2], 0.14, 0.42, 0.42, C.black, { k: K.PLAIN }); }
+  if (detail) for (const s of [1, -1]) for (let i = 0; i < 26; i++) { const t = lerp(0.1, 0.92, i / 26), p = h.at(t, r(t) - 1.9, s); b.box(p[0], p[1], p[2], 0.14, 0.42, 0.42, C.black, { k: K.PLAIN }); if (L > 90 && i % 3) { const e = h.at(t, r(t) - 4.1, s); b.box(e[0], e[1], e[2], 0.14, 0.4, 0.4, C.black, { k: K.PLAIN }); } }
   for (const s of [1, -1]) { const p = h.at(0.93, r(0.93) - 2, s); b.box(p[0] + s * 0.1, p[1], p[2], 0.4, 2, 1.4, C.black, { k: K.PLAIN }); }
   const at = (z) => r(h.t(z * L)) - 0.1;
   for (const [z, lift = 0, dir = 1, x = 0] of o.turrets || []) turret(b, z * L, at(z) + 1.6 + lift, o.tw, o.tl, o.tn || 2, dir, o.gl, P, { x: x * B, barb: lift, cal: o.cal || 0.5, hh: o.th || 2.4 });
@@ -460,6 +467,11 @@ function steel(b, o) {
   const y = at(-0.485); b.rod([0, y, -L * 0.488], [0, y + 8, -L * 0.5], 0.12, 0.07, P, { n: 4, ...S }); flag(b, [0, y + 7.9, -L * 0.5], Math.max(6.5, L * 0.05), Math.max(4, L * 0.03), o.flagN, [0.2, -1]);
   if (o.mastsS?.[0]) { const [z, hh, , rake = 0] = o.mastsS[0]; flag(b, [0.6, at(z) + hh * 0.98, z * L - rake * hh], Math.max(5, L * 0.036), Math.max(3, L * 0.022), o.flagN, [0.2, -1]); }
   if (detail && L > 90) {
+    // The bridge: open wings to the ship's side, a chart house, the armoured conning tower before it, a signal platform.
+    if (o.house?.[1]) { const [zz, y0, w, hh, l] = o.house[1], Y = at(zz) + y0 + hh; b.box(0, Y + 0.1, zz * L + l * 0.2, B * 0.74, 0.2, 3.2, Pd, S); for (const s of [1, -1]) { b.box(s * B * 0.35, Y + 0.75, zz * L + l * 0.2, 1.8, 1.2, 3, P, S); b.rod([s * B * 0.33, at(zz), zz * L + l * 0.2], [s * B * 0.33, Y, zz * L + l * 0.2], 0.16, 0.16, P, { n: 5, ...S }); } b.box(0, Y + 1.5, zz * L, w * 0.62, 2.6, l * 0.5, P, S); b.box(0, Y + 1.9, zz * L + l * 0.25 + 0.04, w * 0.56, 0.7, 0.1, C.glass, { k: K.PLAIN }); b.box(0, Y + 2.9, zz * L, w * 0.72, 0.18, l * 0.6, Pd, S);
+      const [z0, , , h0, l0] = o.house[0]; b.rod([0, at(z0), z0 * L + l0 / 2 + 2.2], [0, at(z0) + h0 + 1.6, z0 * L + l0 / 2 + 2.2], 2.4, 2.2, P, { n: 12, ...S, cap: true }); }
+    // Steam pipes and bands round the funnels.
+    for (const [zz, hh, rx, rz, rake = 0] of o.funnels || []) { const y = at(zz); for (const s of [1, -1]) for (const e of [-0.45, 0.45]) b.rod([s * rx * 0.96, y, zz * L + e * rz], [s * rx * 0.96, y + hh * 0.98, zz * L + e * rz - rake * hh], 0.16, 0.16, Pd, { n: 5, ...S }); for (const v of [0.3, 0.62]) b.surf((u, q) => { const a = u * Math.PI * 2; return [Math.cos(a) * rx * 1.04, y + (v + q * 0.02) * hh, zz * L + Math.sin(a) * rz * 1.04 - rake * v * hh]; }, 16, 1, Pd, S); }
     // Deck fittings: ventilators, hatches, bollards, capstans, a breakwater; searchlights on their stages.
     for (let i = 0; i < 16; i++) { const zz = lerp(-0.2, 0.2, i / 15) , s = i % 2 ? 1 : -1, X = s * B * (0.3 + 0.06 * (i % 3)), Y = at(zz); b.rod([X, Y, zz * L], [X, Y + 2, zz * L], 0.34, 0.3, P, { n: 6, ...S }); b.rod([X, Y + 2, zz * L - 0.2], [X, Y + 2.3, zz * L + 0.7], 0.42, 0.6, P, { n: 6, ...S, cap: C.black }); }
     for (const zz of [0.42, 0.39, -0.4, -0.43]) { b.box(0, at(zz) + 0.2, zz * L, 2.4, 0.5, 2.2, Pd, S); for (const s of [1, -1]) b.rod([s * h.skin(h.t(zz * L), F) * 0.8, at(zz), zz * L], [s * h.skin(h.t(zz * L), F) * 0.8, at(zz) + 0.8, zz * L], 0.3, 0.36, C.iron, { n: 6, ...S, cap: true }); }
@@ -521,9 +533,10 @@ export const CLASSES = {
  */
 export function buildShip(cls, opt = {}) {
   const o = { ...CLASSES[cls], flagN: -1, detail: true, ...opt }, b = new Yard(cls.length * 977 + (opt.flagN || 0) + 11);
-  b.furled = opt.furled || null; o.make(b, o);
+  b.furled = opt.furled || null; if (opt.berths) b.berths = []; o.make(b, o);
   const k = opt.metres ? 1 : o.k, g = b.build(k); g.computeBoundingBox(); g.computeBoundingSphere();
   const L = o.L || (cls === 'cog' ? 24 : cls === 'corbita' ? 27 : cls === 'dugout' ? 11 : 13), B = o.B || (cls === 'cog' ? 7.4 : cls === 'corbita' ? 8 : 2.4);
   const oared = o.make === galley || o.make === dugout;
-  return { geometry: g, k, len: L * k, beam: B * k, span: (oared ? (o.make === dugout ? 4.5 : B + 2 * (o.oar || 8) * 0.8) : B * 1.25) * k, top: g.boundingBox.max.y, gunY: (oared ? 2 : o.make === steel ? (o.F || 6) + 3 : 3.4) * k, oared, steel: o.make === steel || o.make === littleShip, tris: g.index.count / 3 };
+  const stacks = o.make === steel ? (o.funnels || []).map(([z, hh, rx, rz, rake = 0]) => ({ z: z * L - rake * hh, y: (o.F || 6) + hh, r: Math.max(rx, rz) })) : []; // funnel mouths, metres
+  return { geometry: g, stacks, berths: b.berths || null, k, len: L * k, beam: B * k, span: (oared ? (o.make === dugout ? 4.5 : B + 2 * (o.oar || 8) * 0.8) : B * 1.25) * k, top: g.boundingBox.max.y, gunY: (oared ? 2 : o.make === steel ? (o.F || 6) + 3 : 3.4) * k, oared, steel: o.make === steel || o.make === littleShip, tris: g.index.count / 3 };
 }

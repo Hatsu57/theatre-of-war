@@ -396,12 +396,13 @@ export function buildSiege(g, battle, { isMobile, time = { value: 0 }, textureSi
     for (const [x, z, r] of camp.engine(year >= 1700 ? 'french18' : 'siege16', q.x, q.z, yawFacing(q.nx, q.nz), q.y)) dfn.push({ p: [x, workFloor(x, z) ?? q.y, z], r, aim: false });
   }
   // Attackers drawn up in blocks before the walls, and camp life behind them.
+  const drawn = [];
   if (front.length) {
     const blocks = isMobile ? 10 : 26;
     for (let bI = 0; bI < blocks && att.length + attA.length < capT; bI++) {
       const f = front[Math.floor(((bI + rand() * 0.8) / blocks) * front.length)], d = siege53 ? siege53.troopD + rand() * 140 : works ? beyond(f) + 60 + rand() * 140 : 160 + rand() * 140, bx = f.x + f.nx * d, bz = f.z + f.nz * d;
       if (!outsideLand(bx, bz)) continue;
-      const archers = rand() < 0.35, cols = 16 + Math.floor(rand() * 14), rows = 5 + Math.floor(rand() * 5), unit = bI;
+      const archers = rand() < 0.35, cols = 16 + Math.floor(rand() * 14), rows = 5 + Math.floor(rand() * 5), unit = bI; drawn.push({ x: bx, z: bz, f, w: cols * 0.65, d: rows * 1.6 });
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         const ox = (c - cols / 2) * 1.3 + (rand() - 0.5) * 0.3, oz = r * 1.6 + (rand() - 0.5) * 0.3, x = bx + f.tx * ox + f.nx * oz, z = bz + f.tz * ox + f.nz * oz;
         if (stand(x, z)) (archers ? attA : att).push({ p: [x, H(x, z), z], r: yawFacing(-f.nx, -f.nz) + (rand() - 0.5) * 0.15, aim: archers && r < 2 && rand() < 0.5, unit, f });
@@ -426,6 +427,26 @@ export function buildSiege(g, battle, { isMobile, time = { value: 0 }, textureSi
   }
   for (const l of [att, attA, gunners, idle]) for (const m of l) solids.post(m.p[0], m.p[2], 0.2, m.p[1], m.p[1] + 1.8);
   for (const m of attC) solids.block(m.p[0], m.p[2], m.r, 0.35, 1.15, m.p[1], m.p[1] + 1.7);
+  // Where the observer stands: at the rear corner of one of the companies, looking over the men at the walls, the sun behind him if it can be.
+  let seat = null, bestSeat = 1e9; const cam0 = battle.pov?.camera, want = cam0 ? toXZ([cam0.lon, cam0.lat]) : [0, 0];
+  for (const b of drawn) for (const s of [-1, 1]) {
+    const { nx, nz, tx, tz } = b.f, x = b.x + nx * (b.d + 3.5) + tx * s * (b.w + 2.5), z = b.z + nz * (b.d + 3.5) + tz * s * (b.w + 2.5); if (!stand(x, z, 1.2)) continue;
+    const lx = b.x - nx * 60 - tx * s * 16 - x, lz = b.z - nz * 60 - tz * s * 16 - z, L = Math.hypot(lx, lz), company = drawn.reduce((q, o) => { const px = o.x - x, pz = o.z - z, d = Math.hypot(px, pz); return q + (o !== b && d < 420 && (px * lx + pz * lz) / (d * L) > 0.45 ? 1 : 0); }, 0);
+    const score = ((lx * sun.x + lz * sun.z) / L) * 2.2 - Math.min(company, 5) * 0.5 + Math.hypot(x - want[0], z - want[1]) / 900;
+    if (score < bestSeat) { bestSeat = score; seat = { x, z, eye: 2.4, yaw: Math.atan2(-lx, -lz), pitch: 0.01 }; }
+  }
+  // The turf under the besiegers near the observer, pressed and worn: 0..1 on squares of two metres (terrain.js, grass).
+  let trod = null, trodAt = null;
+  if (seat) {
+    const GN = 300, half = 300, step = 2, cxT = seat.x - Math.sin(seat.yaw) * 120, czT = seat.z - Math.cos(seat.yaw) * 120, d = new Uint8Array(GN * GN);
+    const press = (x, z, r, k) => { const a = Math.floor((x - cxT + half) / step), b = Math.floor((z - czT + half) / step), n = Math.ceil(r / step); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const p = a + i, q = b + j; if (p < 0 || q < 0 || p >= GN || q >= GN) continue; const f = 1 - (Math.hypot(i, j) * step) / (r + step); if (f > 0) d[q * GN + p] = Math.max(d[q * GN + p], Math.min(255, f * k * 382)); } };
+    for (const l of [att, attA, gunners]) for (const m of l) press(m.p[0], m.p[2], 2.6, 0.62);
+    for (const m of attC) press(m.p[0], m.p[2], 3.2, 0.72);
+    for (const m of idle) press(m.p[0], m.p[2], 2.2, 0.5);
+    trodAt = (x, z) => { const a = Math.floor((x - cxT + half) / step), b = Math.floor((z - czT + half) / step); return a < 0 || b < 0 || a >= GN || b >= GN ? 0 : d[b * GN + a] / 255; };
+    const tex = new THREE.DataTexture(d, GN, GN, THREE.RedFormat, THREE.UnsignedByteType); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; keep(tex);
+    trod = { tex, box: new THREE.Vector4(cxT, czT, half, 0) };
+  }
   // The men themselves are drawn by army.js once their models have loaded (see addArmy below).
   // Who is who: the Ottoman army by its troops (troops.js), and in 1453 the defenders by theirs.
   const own = attNation === 'ottoman' && year >= 1361 && year < 1827 ? ottomanTroops(year) : null, held = siege53 ? defenders1453() : null, sorted = new Map();
@@ -476,7 +497,7 @@ export function buildSiege(g, battle, { isMobile, time = { value: 0 }, textureSi
   g.bare = (x, z) => {
     if (solids.taken(x, z, -0.05) || g.floorAt(x, z) !== null) return 1;
     let d = 1e9; const i = Math.floor(x / WC), j = Math.floor(z / WC); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const q = worn.get(a * 65536 + b); if (q) for (let k = 0; k < q.length; k += 2) d = Math.min(d, Math.hypot(q[k] - x, q[k + 1] - z)); }
-    return d < 5.5 ? 0.93 * Math.min(1, (5.5 - d) / 2.2) : 0;
+    return Math.max(d < 5.5 ? 0.93 * Math.min(1, (5.5 - d) / 2.2) : 0, trodAt ? trodAt(x, z) : 0);
   };
   group.traverse((o) => { if (o.isInstancedMesh) disposables.push({ dispose: () => o.dispose() }); });
   const chunks = [];
@@ -516,7 +537,7 @@ export function buildSiege(g, battle, { isMobile, time = { value: 0 }, textureSi
       }
     },
     chunks: chunks.length, solids, sets,
-    centre: [cx, cz],
+    centre: [cx, cz], seat, trod,
     poly,
     dispose: () => { gone = true; army?.dispose(); town?.dispose(); disposables.forEach((d) => d?.dispose?.()); },
     stats: { walls: W.walks.length, towers: W.towers, houses: plan.houses.length, tents: tents.length, engines: engines.length, troops: att.length + attA.length + attC.length + dfn.length + dfnA.length },

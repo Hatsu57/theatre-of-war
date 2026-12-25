@@ -68,12 +68,14 @@ float shipRough = 0.8;
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.47, 0.4), wet * 0.8); shipRough = mix(0.78, 0.36, wet);
   } else if (k < 1.5) {
     float s = max(seam(q.x / 0.95, 0.03, fw.x / 0.95), 0.8 * seam(q.y / 3.1, 0.012, fw.y / 3.1));
-    diffuseColor.rgb *= (0.84 + 0.26 * n1) * (0.95 + 0.1 * n2) * (1.0 - 0.3 * s); shipRough = 0.95;
+    diffuseColor.rgb *= (0.84 + 0.26 * n1) * (0.95 + 0.1 * n2) * (1.0 - 0.17 * s); shipRough = 0.95;
   } else if (k > 1.5 && k < 2.5) { diffuseColor.rgb = flagC * (0.9 + 0.15 * n1); shipRough = 0.9;
   } else if (k > 5.5 && k < 6.5 || k > 4.5 && k < 5.5) {
     float s = max(seam(q.y / 2.3, 0.008, fw.y / 2.3), 0.6 * seam(q.x / 9.0 + 0.37 * floor(q.y / 2.3), 0.003, fw.x / 9.0));
     float streak = smoothstep(0.62, 0.9, shipNoise(vec2(q.x * 1.6, q.y * 0.12))) * (1.0 - smoothstep(1.0, 7.5, vShip.y));
-    diffuseColor.rgb *= (0.88 + 0.2 * n1) * (1.0 - 0.13 * s); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.1, 0.055), streak * 0.4); shipRough = 0.55;
+    float plate = shipHash(vec2(floor(q.y / 2.3), floor(q.x / 9.0 + 0.37 * floor(q.y / 2.3)))) - 0.5, salt = smoothstep(0.45, 0.8, shipNoise(vec2(q.x * 0.55, q.y * 0.3) + 11.0)) * (1.0 - smoothstep(0.8, 5.0, vShip.y)), wash = smoothstep(0.5, 0.85, shipNoise(vec2(q.x * 0.9 + 3.0, q.y * 0.07)));
+    diffuseColor.rgb *= (0.86 + 0.24 * n1) * (0.96 + 0.08 * n2) * (1.0 + 0.09 * plate) * (1.0 - 0.2 * s) * (1.0 - 0.14 * wash); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.1, 0.055), streak * 0.45); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.48, 0.47), salt * 0.3);
+    float wetS = 1.0 - smoothstep(0.6, 2.2, vShip.y + (n1 - 0.5) * 1.4); diffuseColor.rgb *= 1.0 - 0.35 * wetS; shipRough = mix(0.55, 0.25, wetS);
   }
 }
 `;
@@ -104,13 +106,13 @@ const WAKE_F = /* glsl */`
 /** All ships of a battle: one instanced mesh per class, livery and flag, plus the foam. */
 export class ShipSet {
   /** ships: [{ cls, flag, paint, siphon, f }]; f gets { ship } (its measures) and its slot. */
-  constructor(ships, { detail = true } = {}) {
+  constructor(ships, { detail = true, berths = false } = {}) {
     this.objects = []; this.t = { value: 0 }; this.px = { value: 1000 };
     const atlas = flagAtlas(ships.map((s) => s.flag)), tex = new THREE.CanvasTexture(atlas.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; this.tex = tex;
     const by = new Map();
     for (const s of ships) { const key = [s.cls, s.flag, s.paint, s.siphon].join('|'); (by.get(key) || by.set(key, []).get(key)).push(s); }
     this.models = [...by.values()].map((list) => {
-      const s = list[0], opt = { flagN: atlas.index[s.flag] ?? -1, detail };
+      const s = list[0], opt = { flagN: atlas.index[s.flag] ?? -1, detail, berths };
       if (s.paint) opt.paint = s.paint.map((h) => new THREE.Color(h).toArray());
       if (s.siphon) opt.siphon = true;
       const m = buildShip(s.cls, opt), n = list.length, iA = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);

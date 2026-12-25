@@ -10,6 +10,8 @@
 //   coloured to match the imagery around them so the transition is invisible.
 // - Receives the sun's shadow map (trees cast on grass and ground).
 import * as THREE from 'three';
+import { seaGlsl, seaUniforms, seaWaves } from './ocean.js';
+import { airGlsl } from '../../render/atmosphere.js';
 import { VX } from './groundData.js';
 import { shadowVertPars, shadowVert, shadowFragPars, litUniforms } from './shadowGlsl.js';
 
@@ -154,6 +156,9 @@ const vert = /* glsl */ `
       float dn = max(abs(worldPosition.x - uNear.x), abs(worldPosition.z - uNear.y));
       worldPosition.y -= uNear.w * (1.0 - smoothstep(uNear.z * 0.9, uNear.z, dn));
     #endif
+    #ifndef TINT
+      worldPosition.y -= 3.0 * (1.0 - smoothstep(-0.15, 0.35, worldPosition.y)); // the bed lies clear of the troughs of the waves
+    #endif
     vWorld = worldPosition.xyz;
     vVN = normal;
     vec3 transformedNormal = (viewMatrix * vec4(normal, 0.0)).xyz;
@@ -198,6 +203,8 @@ const lib = /* glsl */ `
   uniform float uHist;      // 1: before the modern age, today's built-up ground is shown as farmland
   uniform float uAridK;    // 0..1 how arid the land is (field colours)
   uniform float uBare;     // 0..1 desert that was never ploughed: the picture's own colour, no fields
+  uniform sampler2D uTrodT; uniform vec4 uTrodBox; // where the armies stand: centre x, z, half size (0: none), turn
+  float trodden(vec2 p) { if (uTrodBox.z <= 0.0) return 0.0; vec2 r = p - uTrodBox.xy; float c = cos(uTrodBox.w), s = sin(uTrodBox.w); vec2 q = vec2(r.x * c - r.y * s, r.x * s + r.y * c) / uTrodBox.z; return max(abs(q.x), abs(q.y)) < 1.0 ? textureLod(uTrodT, q * 0.5 + 0.5, 0.0).r : 0.0; }
   uniform vec4 uCamp;      // a great camp's trodden ground: centre x, z, inner and outer radius (0: none)
   varying vec3 vWorld;
   varying vec3 vVN;
@@ -552,6 +559,7 @@ const terrainFrag = /* glsl */ `
       shoreW = wsum / max(n, 1.0);
     }
 
+    float trod = trodden(xz + 1.1 * (vec2(vnoise(xz * 0.9), vnoise(xz * 0.9 + 9.0)) - 0.5)); trod *= smoothstep(0.1, 0.55, trod * 0.8 + 0.5 * vnoise(xz * 0.55 + 2.0)) * (1.0 - water);
     float rk = uBare * smoothstep(0.018, 0.085, slope + 0.03 * (vnoise(xz * 0.02) - 0.5)) * (1.0 - water); // bare rock: every real slope of the desert
 
     // ---- Close range: procedural materials coloured from the (blurred) imagery around them ----
@@ -576,6 +584,7 @@ const terrainFrag = /* glsl */ `
         sward = mix(max(seen * 0.9, sown), sown, own) * mix(0.35, 1.0, smoothstep(0.22, 0.46, n2 * 0.62 + n1 * 0.38));
         sward *= (1.0 - water) * (1.0 - paveK) * (1.0 - 0.7 * gTown) * (1.0 - smoothstep(0.28, 0.5, slope));
       }
+      sward *= 1.0 - 0.8 * trod; veg *= 1.0 - 0.75 * trod;
       low = mix(low, lowL * mix(vec3(0.93, 1.07, 0.5), vec3(0.80, 1.12, 0.40), uFresh), sward * (0.4 + 0.3 * uFresh));
       veg = max(veg, sward * 0.9);
       // Grass sward: tussocks, darker clover patches, sun-dried tops.
@@ -674,9 +683,9 @@ const terrainFrag = /* glsl */ `
         // Keep the regional colour of the satellite image; the scan supplies the detail.
         // Overall brightness follows the imagery (so near and far agree); hue follows it halfway,
         // so the scan keeps its own green/brown contrast.
-        float lumK = clamp(lowL / max(dot(mean, vec3(0.2126, 0.7152, 0.0722)), 0.01), 0.6, 1.8);
-        vec3 hueK = clamp((low / max(lowL, 0.01)) / max(mean / max(dot(mean, vec3(0.2126, 0.7152, 0.0722)), 0.01), vec3(0.01)), 0.6, 1.6);
-        vec3 matched = alb * lumK * mix(vec3(1.0), hueK, 0.5);
+        float lumK = clamp(lowL / max(dot(mean, vec3(0.2126, 0.7152, 0.0722)), 0.01), 0.6, 1.8 + 0.9 * uBare);
+        vec3 hueK = clamp((low / max(lowL, 0.01)) / max(mean / max(dot(mean, vec3(0.2126, 0.7152, 0.0722)), 0.01), vec3(0.01)), 0.5, 1.9);
+        vec3 matched = alb * lumK * mix(vec3(1.0), hueK, 0.5 + 0.42 * uBare); // one desert, near and far
         col = mix(col, matched * mix(1.0, aoP, 0.25), kp * 0.95);
         vec3 nt = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
         vec3 Np = normalize(T * nt.x - B * nt.y + N * nt.z);
@@ -711,6 +720,8 @@ const terrainFrag = /* glsl */ `
       stone = mix(stone, col * 0.92, (1.0 - smoothstep(0.35, 0.62, rel)) * 0.35 * (1.0 - smoothstep(0.08, 0.2, slope)));  // sand lying in the gullies
       col = mix(col, stone, rk); N = normalize(N + vec3(-cg.x, 0.0, -cg.y) * 0.75 * rk); pbrRough = mix(pbrRough, 0.95, rk);
     }
+    // Living turf is leaf green, where the picture from space shows it brown-olive.
+    { float gl = dot(col, vec3(0.2126, 0.7152, 0.0722)), gk = max(sward, 0.7 * veg * near) * (1.0 - uDry * 0.75) * (1.0 - uDorm) * (1.0 - uBare) * (1.0 - water); col = mix(col, gl * vec3(0.74, 1.13, 0.37) * 1.12, gk * (0.4 + 0.25 * uFresh)); }
     float dormG = uDorm * smoothstep(-0.012, 0.02, col.g - max(col.r * 0.92, col.b)) * (1.0 - water);
     col = mix(col, dot(col, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.32, 1.06, 0.52), dormG * 0.62);
     col = mix(col, vec3(0.8, 0.83, 0.88), uSnow * smoothstep(0.55, 0.85, N.y) * (1.0 - water));
@@ -726,22 +737,27 @@ const terrainFrag = /* glsl */ `
       col = mix(col, mud, fk * clamp(bowl * (0.75 + 0.25 * vnoise(xz * 2.0)) + churn * uCrater * (1.0 - uSnow * 0.7), 0.0, 1.0));
       if (uWet > 0.5 && c0 < -1.0) { col = mix(col, vec3(0.05, 0.06, 0.06), 0.8 * fk); pbrRough = mix(pbrRough, 0.08, fk); }
     }
+    if (trod > 0.01 && d < 700.0) { // earth beaten bare by thousands of feet: darker, with prints and scuffs
+      float cl = dot(col, vec3(0.2126, 0.7152, 0.0722)); vec3 earth = cl * mix(vec3(1.32, 0.98, 0.66), vec3(1.16, 1.0, 0.8), uAridK); col = mix(col, mix(earth * 0.82, mix(col, earth, 0.25) * 0.9, max(uAridK, uBare)), trod * 0.72 * (1.0 - uSnow * 0.6)); // dry ground is only scuffed
+      float pk = trod * (1.0 - smoothstep(6.0, 55.0, d)); if (pk > 0.01) { vec2 q = xz * 3.1; float h0 = vnoise(q) + 0.5 * vnoise(q * 2.3), hx = vnoise(q + vec2(0.3, 0.0)) + 0.5 * vnoise((q + vec2(0.3, 0.0)) * 2.3), hz = vnoise(q + vec2(0.0, 0.3)) + 0.5 * vnoise((q + vec2(0.0, 0.3)) * 2.3); N = normalize(N + vec3(h0 - hx, 0.0, h0 - hz) * 0.75 * pk); col *= 1.0 - 0.28 * pk * (1.0 - smoothstep(0.35, 0.75, h0)); }
+    }
     // Wet ground at the waterline: darker and glossier.
     float wetB = smoothstep(0.15, 0.7, shoreW) * (1.0 - water) * (1.0 - uSnow);
     col *= 1.0 - 0.3 * wetB;
     pbrRough = mix(pbrRough, 0.25, wetB);
 
+    col *= 1.0 - 0.2 * uBare * (1.0 - water);
     #ifdef TINT
       gl_FragColor = vec4(sqrt(clamp(col * mix(1.0, pbrAO, 0.5), 0.0, 1.0)), sward * (1.0 - wetB) * smoothstep(0.75, 0.9, N.y)); return;
     #endif
     vec3 L = normalize(uSun);
     vec3 V = normalize(cameraPosition - vWorld);
-    float shadow = getShadowMask();
+    float shadow = getShadowMask() * towCloud(vWorld);
     float diff = max(dot(N, L), 0.0);
     // Sun normalised so flat ground keeps the imagery's brightness; sky light from above.
     vec3 sun = uSunCol * diff / max(L.y, mix(0.12, 0.4, kp)) * 0.8 * shadow;
-    vec3 sky = uSky * (0.3 + 0.18 * N.y) + vec3(0.03, 0.025, 0.02) * (1.0 - N.y);
-    vec3 lit = col * (sun + sky * 1.3 * pbrAO);
+    vec3 sky = uSky * vec3(0.9, 0.96, 1.1) * (0.3 + 0.18 * N.y) + vec3(0.03, 0.025, 0.02) * (1.0 - N.y);
+    vec3 lit = col * (sun + sky * 1.55 * pbrAO);
     {
       vec3 H = normalize(L + V);
       float a = max(pbrRough * pbrRough, 0.02);
@@ -762,37 +778,78 @@ const terrainFrag = /* glsl */ `
         lit = mix(lit, vec3(0.85) * (uSky + uSunCol * 0.5 * shadow), f * 0.6);
       }
     }
-    gl_FragColor = vec4(lit, 1.0 - smoothstep(0.08, 0.3, sward)); // alpha 0: turf (RenderPipeline.js, contact shade)
+    gl_FragColor = vec4(lit, smoothstep(0.12, 0.3, slope) * (1.0 - smoothstep(0.08, 0.3, sward))); // alpha 0: turf and level earth (RenderPipeline.js, contact shade)
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
   }
 `;
 
+const seaVert = /* glsl */ `
+  ${seaGlsl}
+  uniform float uTime;
+  varying vec3 vWorld; varying vec2 vBase; varying float vHigh;
+  #include <common>
+  #include <fog_pars_vertex>
+  ${shadowVertPars}
+  void main() {
+    vec4 worldPosition = modelMatrix * vec4(position, 1.0); vBase = worldPosition.xz;
+    float d = length(position.xz); vec3 mv = seaMove(vBase, d, uTime); vHigh = mv.y; worldPosition.xyz += mv; vWorld = worldPosition.xyz;
+    vec3 transformedNormal = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+    vec4 mvPosition = viewMatrix * worldPosition; gl_Position = projectionMatrix * mvPosition;
+    ${shadowVert}
+    #include <fog_vertex>
+  }
+`;
 const seaFrag = /* glsl */ `
   ${lib}
+  ${seaGlsl}
+  ${airGlsl}
+  uniform sampler2D uCloudA; uniform float uHas; uniform float uGlint; uniform sampler2D uFoam; uniform vec4 uFoamBox;
+  varying vec2 vBase; varying float vHigh;
   #include <common>
   #include <fog_pars_fragment>
   ${shadowFragPars}
+  /** The sky in a wave: every facet too small to draw turns the picture a little, so the clouds are mirrored without an edge. */
+  vec3 skyIn(vec3 r, float rough) {
+    vec3 c = skyAir(r, uSun); float q = 1.0 - pow(asin(clamp(r.y, 0.0, 1.0)) / 1.5707963, 0.75); vec2 at = normalize(r.xz + 1e-6) * min(q, 0.97);
+    vec4 m = vec4(0.0);
+    for (int i = 0; i < 9; i++) { float an = float(i) * 2.39996, rr = sqrt((float(i) + 0.3) / 9.0) * rough; m += textureLod(uCloudA, 0.5 + 0.5 * (at + vec2(cos(an), sin(an)) * rr), 0.0); }
+    m = mix(vec4(0.0, 0.0, 0.0, 1.0), m / 9.0, uHas); return c * m.a + m.rgb;
+  }
   void main() {
     vec2 xz = vWorld.xz;
     vec3 sc = satColor(xz, 0.0);
     // Only where the imagery shows water: polders and depressions below sea level stay dry land.
     if (sc.r > sc.b * 0.95) discard;
-    vec3 base = sc * 0.85;
     float d = length(cameraPosition - vWorld);
-    vec3 N = waterNormal(xz, d, mix(0.12, 0.3, smoothstep(5.0, 120.0, d)));
-    vec3 L = normalize(uSun);
-    vec3 V = normalize(cameraPosition - vWorld);
-    vec3 refl = skyRefl(reflect(-V, N));
-    vec3 col = shadeWater(base, N, V, L, 1.0, refl);
-    if (uWaterFx >= 0.0) {
-      // Surf over bright shallows: thin streaks, only on Low and above.
-      float foam = uWaterFx >= 1.0 ? smoothstep(0.3, 0.45, dot(base, vec3(0.33))) * smoothstep(0.7, 0.85, vnoise(xz * vec2(1.6, 0.5) + uTime * 0.3)) * 0.6 : 0.0;
-      // Whitecaps on the open sea at High and above.
-      if (uWaterFx >= 2.0) foam += smoothstep(0.86, 0.97, vnoise(xz * 0.06 + uTime * 0.05)) * smoothstep(0.6, 0.85, vnoise(xz * 0.9 - uTime * 0.4)) * 0.6 * (1.0 - smoothstep(300.0, 2500.0, d));
-      col = mix(col, vec3(0.9) * (uSky * 1.2 + uSunCol * 0.4), clamp(foam, 0.0, 1.0) * 0.5);
+    vec4 w = seaNormal(vBase, d, uTime);
+    // the short waves and cat's-paws that no mesh can carry: four octaves drifting with the wind, each until it is finer than a pixel
+    vec2 rg = vec2(0.0); float ra = 0.052, rf = 1.15, px = d * 0.0016; vec2 rd = normalize(uWv[4].xy);
+    for (int i = 0; i < 4; i++) {
+      vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * vBase * rf * vec2(1.0, 1.35) - rd * uTime * (0.55 + 0.5 * float(i)) + float(i) * 13.7; float e = 0.35, h = vnoise(q), k = 1.0 - smoothstep(0.25, 0.9, px * rf * 2.0);
+      rg += vec2(vnoise(q + vec2(e, 0.0)) - h, vnoise(q + vec2(0.0, e)) - h) / e * ra * k * 2.4; rf *= 2.15; ra *= 0.86;
     }
+    float paw = 0.45 + 0.9 * smoothstep(0.3, 0.7, vnoise(vBase * 0.021 + uTime * 0.02));
+    vec3 N = normalize(w.xyz + vec3(-rg.x, 0.0, -rg.y) * paw);
+    vec3 L = normalize(uSun), V = normalize(cameraPosition - vWorld);
+    float nv0 = dot(N, V), nv = 0.5 * (nv0 + sqrt(nv0 * nv0 + 0.028)); N = normalize(N + V * (nv - nv0)); // the back of a wave is not seen: eased, so that no edge shows
+    float far = smoothstep(40.0, 900.0, d), sun = getShadowMask() * towCloud(vWorld);
+    float sg = mix(0.1, 0.24, sqrt(far)), F = 0.02 + 0.98 * pow(1.0 - clamp(nv, 0.0, 1.0), 5.0 * exp(-2.69 * sg)) / (1.0 + 22.7 * pow(sg, 1.5)); // rough water mirrors less at a glance than a flat pane (Bruneton's mean Fresnel)
+    vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.05 + 0.16 * far; // far water shows the faces of its waves, and they mirror the sky well above the horizon
+    R = normalize(R);
+    vec3 day = uSky * 0.75 + uSunCol * 0.75 * max(L.y, 0.12) * sun;
+    vec3 deep = mix(vec3(0.010, 0.036, 0.047), sc * 0.55, 0.45) * day * 1.25;
+    // light that comes through the crests
+    deep += vec3(0.02, 0.085, 0.075) * uSunCol * sun * (0.25 * max(vHigh, 0.0) + 0.9 * pow(max(dot(V, -normalize(L * vec3(1.0, 0.2, 1.0) + N * 0.4)), 0.0), 3.0) * max(vHigh + 0.35, 0.0));
+    vec3 col = mix(deep, skyIn(R, 0.13 + 0.12 * far), F);
+    vec3 H = normalize(L + V); float a = mix(0.05, 0.2, sqrt(far)) + 0.02, nh = max(dot(N, H), 0.0), q = nh * nh * (a * a - 1.0) + 1.0, D = a * a / (3.14159 * q * q);
+    col += uGlint * uSunCol * min(D * (0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0)) * 0.55, 14.0) * max(dot(N, L), 0.0) * sun;
+    // foam: on breaking crests, along the hulls and in the wakes
+    float n = vnoise(vBase * 1.7 + uTime * 0.25) * 0.55 + vnoise(vBase * 4.3 - uTime * 0.4) * 0.45, crest = smoothstep(0.36, 0.62, w.w) * smoothstep(0.5, 0.74, n) * (1.0 - smoothstep(250.0, 900.0, d));
+    vec2 fb = (vBase - uFoamBox.xy) / max(uFoamBox.z, 1.0); float ship = max(abs(fb.x), abs(fb.y)) < 1.0 ? textureLod(uFoam, fb * 0.5 + 0.5, 0.0).r * uFoamBox.w : 0.0;
+    float f = clamp(crest * 0.8 + ship * smoothstep(0.62 - ship * 0.5, 0.95 - ship * 0.35, n + ship * 0.25), 0.0, 1.0);
+    col = mix(col, vec3(0.82, 0.86, 0.88) * day * 1.15, f * 0.85);
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -811,6 +868,9 @@ export function texture(img, aniso) {
   return t;
 }
 
+/** How open the water is round the field: 0 in a strait or harbour, 1 out at sea. */
+function openSea(g) { let n = 0, wet = 0; for (const r of [400, 1500, 3500, 6000]) for (let a = 0; a < 16; a++, n++) if (g.elevation(Math.cos(a * 0.393) * Math.min(r, g.hoHalf * 0.9), Math.sin(a * 0.393) * Math.min(r, g.hoHalf * 0.9)) < 0.5) wet++; return THREE.MathUtils.smoothstep(wet / n, 0.45, 0.92); }
+
 /** Shared uniforms + the three terrain materials (coarse, near patch, sea). */
 export function terrainMaterials({ g, tIn, tOut, nIn, nOut, atmo, time, nearHalf }) {
   const u = {
@@ -824,7 +884,7 @@ export function terrainMaterials({ g, tIn, tOut, nIn, nOut, atmo, time, nearHalf
     uNear: { value: new THREE.Vector4(0, 0, nearHalf, 0) },
     uWaterQ: { value: 2 }, uWaterFx: { value: 2 }, uRefl: { value: 2 }, uShore: { value: 2 }, uCrater: { value: atmo.crater || 0 },
     uCut: { value: [new THREE.Vector4()] }, uCutI: { value: [new THREE.Vector4()] }, uCutBox: { value: new THREE.Vector4() },
-    uTown: { value: null }, uTownBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uHist: { value: atmo.modern ? 0 : 1 }, uAridK: { value: Math.max(atmo.dry || 0, atmo.bare || 0) }, uBare: { value: atmo.bare || 0 }, uCamp: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uTrodT: { value: null }, uTrodBox: { value: new THREE.Vector4() }, uTown: { value: null }, uTownBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uHist: { value: atmo.modern ? 0 : 1 }, uAridK: { value: Math.max(atmo.dry || 0, atmo.bare || 0) }, uBare: { value: atmo.bare || 0 }, uCamp: { value: new THREE.Vector4(0, 0, 0, 0) },
     tCol: { value: null }, tNH: { value: null }, tAR: { value: null },
     uMean: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0.1, 0.1, 0.1)) },
     uTile: { value: 2.5 }, uLTile: { value: [2.5, 2, 3, 50, 1.5, 2.25] }, uPbrRange: { value: 320 }, uPom: { value: 0 }, uPomDepth: { value: 0.05 },
@@ -834,7 +894,10 @@ export function terrainMaterials({ g, tIn, tOut, nIn, nOut, atmo, time, nearHalf
   });
   const coarse = make(terrainFrag, {});
   const near = make(terrainFrag, { NEAR_PATCH: '' });
-  const sea = make(seaFrag, { NEAR_PATCH: '' });
+  const waves = seaWaves(atmo.wind ?? 0.3, 0.6 + (atmo.month || 6) * 0.9, openSea(g)), sky = atmo.sky.mat.uniforms, blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
+  g.sea = { waves, foam: { value: blank }, box: { value: new THREE.Vector4(0, 0, 1, 0) } };
+  const sea = new THREE.ShaderMaterial({ vertexShader: seaVert, fragmentShader: seaFrag, uniforms: litUniforms({ ...u, ...seaUniforms(waves), uAir: sky.uAir, uCloudA: sky.uA, uHas: sky.uHas, uGlint: { value: atmo.overcast ? 0.03 : 1 }, // no sun glitter under a closed sky
+    uFoam: g.sea.foam, uFoamBox: g.sea.box }), lights: true, fog: true });
   return { coarse, near, sea, u };
 }
 
@@ -854,7 +917,7 @@ export function groundTint(mats, half, size = 512) {
   return {
     box, map, on,
     update(gl, x, z, t) {
-      const D = mats.near.defines, k = `${'PBR' in D}|${D.CUTS || 0}|${mats.u.uTown.value?.uuid || ''}|${mats.u.uCamp.value.w}`;
+      const D = mats.near.defines, k = `${'PBR' in D}|${D.CUTS || 0}|${mats.u.uTown.value?.uuid || ''}|${mats.u.uCamp.value.w}|${mats.u.uTrodBox.value.z}`;
       if (k !== key && !busy) { // the ground's shader has changed: compile ours in the background first
         key = k; ready = false; busy = true;
         for (const n of ['PBR', 'CUTS']) if (n in D) mat.defines[n] = D[n]; else delete mat.defines[n];

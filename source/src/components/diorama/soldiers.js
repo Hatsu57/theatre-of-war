@@ -616,7 +616,7 @@ let RENDERER = null;
  * apart share a pool of poses.
  */
 export class SoldierSet {
-  constructor(spec, count, { capHi = 140, capMid = 600, levels = null, ranges = null, shadowLevels = 9, skin, north, motley = 0, own = 1600, physics = 3 } = {}) {
+  constructor(spec, count, { capHi = 140, capMid = 600, levels = null, ranges = null, shadowLevels = 9, skin, north, motley = 0, own = 1600, physics = 3, shared = SHARED } = {}) {
     this.spec = spec;
     const mat = soldierMaterial({ mounted: spec.mounted, skin, north, motley, dyes: spec.dyes, hose: spec.hose, tailor: tailorOf(spec), shield: shieldPaint(spec) });
     this.mat = mat;
@@ -658,7 +658,7 @@ export class SoldierSet {
     }
     // ---- physics ----
     this.rig = figureRig(spec); this.lay = layout(spec.mounted);
-    this.shared = count > own ? SHARED : 0; // men beyond the last near level share these poses
+    this.shared = count > own ? shared : 0; this.pools = new Map(); // men beyond the last near level share these poses
     this.rows = Math.min(count, own) + this.shared;
     this.data = new Float32Array(this.lay.width * this.rows * 4);
     const t = new THREE.DataTexture(this.data, this.lay.width, this.rows, THREE.RGBAFormat, THREE.FloatType);
@@ -670,6 +670,8 @@ export class SoldierSet {
     this.posed = 0;
   }
   setPhysics(level) { this.simCap = [0, 24, 70, 130][Math.max(0, Math.min(3, level))]; } // men with simulated cloth
+  /** Moves a falling man on by dt without drawing him, so that he lies still when first seen. */
+  settle(anim, act, tr, time, dt) { this.pad ||= new Float32Array(this.lay.width * 4); poseMan(this.rig, this.lay, this.pad, 0, anim, act, tr, null, time, dt, 2); }
   begin(time) {
     if (LOAD.time !== time) { LOAD.k = Math.min(6, Math.max(1, LOAD.k * (LOAD.ms > LOAD.budget ? 1.12 : 0.97))); LOAD.time = time; LOAD.ms = 0; }
     this.time = time; this.frame += 1; this.sims = 0; this.posed = 0;
@@ -684,6 +686,12 @@ export class SoldierSet {
     for (let k = 0; k < n; k++) { i = this.next; this.next = (this.next + 1) % n; const s = this.slots[i]; if (s.seen < this.frame - 1) { if (s.man) s.man.slot = undefined; s.man = tr; s.t = -9; s.cloth = false; s.tip = null; s.m = null; tr.slot = i; return i; } }
     return -1;
   }
+  /** Men who do different things do not share poses: eight poses to each pool (tr.pool) and way of holding the weapon. */
+  pool(tr) {
+    const key = tr.pool * 16 + tr.style; let i = this.pools.get(key);
+    if (i === undefined) { i = (this.pools.size * 8) % (this.shared - 7); this.pools.set(key, i); }
+    return i + (Math.floor(tr.seed * 997) % 8);
+  }
   /** d2: squared distance to the camera (board units). tr: his traits, one object per man. */
   put(matrix, d2, anim, act, tr) {
     const last = this.meshes.length - 1;
@@ -694,8 +702,8 @@ export class SoldierSet {
     if (L.used >= L.n) return;
     let row = this.shared && k === last && !(anim[3] > 0) ? -1 : this.slot(tr);
     if (row < 0) { // far away: one of the shared poses
-      row = this.rows - this.shared + (Math.floor(tr.seed * 997) % (this.shared || 1));
       if (!this.shared) return;
+      row = this.rows - this.shared + (tr.pool === undefined ? Math.floor(tr.seed * 997) % this.shared : this.pool(tr));
     }
     const s = this.slots[row], lod = L.lod, rest = tr.rag?.rest && anim[3] > 0;
     // how often he is posed: every frame near, every second to sixth farther off

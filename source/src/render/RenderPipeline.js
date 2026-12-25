@@ -13,7 +13,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
-import { quadVert, compositeFrag, taaFrag, dofFrag, finalFrag, accumFrag, copyFrag } from './shaders.js';
+import { quadVert, compositeFrag, taaFrag, dofFrag, finalFrag, accumFrag, copyFrag, shaftFrag, meterFrag } from './shaders.js';
+import { AIR } from './air.js';
 import { frameHeight } from './gfx.js';
 
 // three r169's GTAOPass reads a normal buffer it never made when given only a depth texture.
@@ -86,11 +87,18 @@ export class RenderPipeline {
 
     this.mComposite = mat(compositeFrag, { tColor: { value: null }, tAO: { value: null }, uAO: { value: 0 }, uMulti: { value: 0 }, uBleed: { value: 0 }, uBleedLod: { value: 4 } });
     this.mTaa = mat(taaFrag, { tCur: { value: null }, tHist: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uSize: { value: new THREE.Vector2() }, uAlpha: { value: 0.1 }, uValid: { value: 0 } });
+    this.mShaft = mat(shaftFrag, { tColor: { value: null }, tDepth: { value: null }, uSunAt: { value: new THREE.Vector3() }, uTint: { value: new THREE.Vector3(1, 0.86, 0.64) }, uAspect: { value: 1 }, uSeed: { value: 0 } });
     this.mDof = mat(dofFrag, { tColor: { value: null }, tDepth: { value: null }, uSize: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uFocus: { value: 50 }, uRange: { value: 60 }, uMaxBlur: { value: 6 } });
-    this.mFinal = mat(finalFrag, { tColor: { value: null }, uSrcSize: { value: new THREE.Vector2() }, uDstSize: { value: new THREE.Vector2() }, uMode: { value: 2 }, uSharp: { value: 0.2 } });
+    this.mFinal = mat(finalFrag, { tColor: { value: null }, uSrcSize: { value: new THREE.Vector2() }, uDstSize: { value: new THREE.Vector2() }, uMode: { value: 2 }, uSharp: { value: 0.2 }, uGrade: { value: new THREE.Vector3() } });
     this.mAccum = mat(accumFrag, { tColor: { value: null }, uWeight: { value: 1 } }, { blending: THREE.AdditiveBlending, transparent: true });
     this.mCopy = mat(copyFrag, { tColor: { value: null } });
     this.output = new OutputPass();
+    // The eye opens and closes with the light of the view (ground view): a one-pixel meter, read by the tone mapping.
+    this.mMeter = mat(meterFrag, { tColor: { value: null }, tWas: { value: null }, uRate: { value: 1 } });
+    this.eye = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false })); this._eyeN = 0;
+    { const m = this.output.material, line = 'gl_FragColor = texture2D( tDiffuse, vUv );'; if (!m.fragmentShader.includes(line)) console.warn('output shader has changed: no eye adaptation');
+      this.output.uniforms.tEye = m.uniforms.tEye = { value: this.eye[0].texture }; this.output.uniforms.uEye = m.uniforms.uEye = { value: 0 };
+      m.fragmentShader = m.fragmentShader.replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse; uniform sampler2D tEye; uniform float uEye;').replace(line, line + ' if ( uEye > 0.0 ) gl_FragColor.rgb *= clamp( pow( uEye / exp( texture2D( tEye, vec2( 0.5 ) ).r ), 0.62 ), 0.72, 2.3 );'); }
   }
 
   /** Apply settings. `o` = gfxNumbers(gfx) plus raw gfx and per-view options. */
@@ -351,6 +359,14 @@ export class RenderPipeline {
     this.prevVP.multiplyMatrices(baseProj, camera.matrixWorldInverse);
 
     let lin = src === this.linA.texture ? this.linB : this.linA;
+    if (o.mode === 'ground' && o.effects >= 1 && AIR.shafts > 0) {
+      const u = this.mShaft.uniforms, v = u.uSunAt.value, d = this._sd || (this._sd = new THREE.Vector3()); d.copy(AIR.sun).transformDirection(camera.matrixWorldInverse);
+      if (d.z < -0.12) {
+        v.copy(d).multiplyScalar(100).applyMatrix4(camera.projectionMatrix); const k = AIR.shafts * THREE.MathUtils.smoothstep(-d.z, 0.12, 0.5);
+        u.uSunAt.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, k); u.tColor.value = src; u.tDepth.value = this.sceneRT.depthTexture; u.uAspect.value = this.size.x / this.size.y; u.uSeed.value = taa ? this.frame % 16 : 0;
+        this._pass(this.mShaft, lin); src = lin.texture; lin = lin === this.linA ? this.linB : this.linA;
+      }
+    }
     if (o.bloom >= 0 && this.bloom) {
       this.mCopy.uniforms.tColor.value = src;
       this._pass(this.mCopy, lin);
@@ -368,9 +384,13 @@ export class RenderPipeline {
       src = lin.texture;
     }
 
+    if (o.mode === 'ground') {
+      const was = this.eye[this._eyeN & 1], to = this.eye[++this._eyeN & 1], u = this.mMeter.uniforms; u.tColor.value = src; u.tWas.value = was.texture; u.uRate.value = this._eyeN < 4 ? 1 : 1 - Math.exp(-Math.min(dt || 0.016, 0.1) * 1.6);
+      this._pass(this.mMeter, to); this.output.uniforms.tEye.value = to.texture; this.output.uniforms.uEye.value = 0.17 / (o.exposure ?? 1);
+    } else this.output.uniforms.uEye.value = 0;
     // Tone mapping and display colour space.
     gl.toneMapping = o.toneMapping ?? THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = o.exposure ?? 1;
+    gl.toneMappingExposure = (o.exposure ?? 1) * (o.mode === 'ground' ? AIR.exposure : 1);
     this.output.render(gl, this.ldrA, { texture: src });
     gl.toneMapping = THREE.NoToneMapping;
     src = this.ldrA.texture;
@@ -383,6 +403,7 @@ export class RenderPipeline {
     }
 
     this.mFinal.uniforms.tColor.value = src;
+    this.mFinal.uniforms.uGrade.value.set(o.mode === 'map' ? 0 : 1, o.mode === 'ground' ? 0.2 : 0.12, this.frame % 64);
     gl.setRenderTarget(null);
     this.quad.material = this.mFinal;
     this.quad.render(gl);
@@ -397,7 +418,7 @@ export class RenderPipeline {
   dispose() {
     this._disposeTargets();
     this.quad.dispose();
-    for (const m of [this.mComposite, this.mTaa, this.mDof, this.mFinal, this.mAccum, this.mCopy]) m.dispose();
+    for (const m of [this.mShaft, this.mComposite, this.mTaa, this.mDof, this.mFinal, this.mAccum, this.mCopy, this.mMeter]) m.dispose(); this.eye.forEach((t) => t.dispose());
     this.bloom?.dispose(); this.smaa?.dispose(); this.fxaa?.dispose?.(); this.output.dispose();
     if (this.gtao) { this.gtao.gtaoNoiseTexture.dispose(); this.gtao.pdNoiseTexture.dispose(); this.gtao.gtaoRenderTarget.dispose(); this.gtao.pdRenderTarget.dispose(); }
   }

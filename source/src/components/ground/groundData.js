@@ -1,7 +1,7 @@
 // Ground View data: loads a battle's packed local landscape (scripts/build-ground.py) and exposes a
 // height function in metres. World frame: x = metres east of the recorded battle location, z = metres
 // south (three.js "north" is −z), y = metres above sea level × VX.
-import { medievalShore } from './seaWalls.js';
+import { medievalShore, lostInlet, ZWIN } from './seaWalls.js';
 import { loadAsset, releaseAsset } from '../../utils/assets.js';
 
 /** Vertical exaggeration of the ground scene. Gentle, so low ridges such as Mont-Saint-Jean read. */
@@ -57,6 +57,30 @@ function sampler(grid, n, half) {
   };
 }
 
+/**
+ * Takes single false points out of an elevation grid (needles and pits left by the survey), leaving real hills and
+ * islands: a point goes only if it stands far off the ring of points two steps away while its neighbours do not rise with it.
+ */
+export function despike(G, n, tol, islet, share) {
+  const ring = new Array(16), hit = new Uint8Array(n * n);
+  for (let pass = 0; pass < 4; pass++) {
+    const S = G.slice(); let k = 0;
+    for (let r = 2; r < n - 2; r++) for (let c = 2; c < n - 2; c++) {
+      const o = r * n + c, v = S[o], by = hit[o], t = by ? tol * 0.4 : tol;
+      if (Math.abs(v * 4 - S[o - 2] - S[o + 2] - S[o - 2 * n] - S[o + 2 * n]) < t * 2) continue;
+      let q = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) === 2 || Math.abs(j) === 2) ring[q++] = S[o + j * n + i];
+      ring.sort((a, b) => a - b);
+      const med = (ring[7] + ring[8]) / 2, d = Math.abs(v - med);
+      if (d < t + (by ? 1.5 : 3) * (ring[13] - ring[2]) || (!by && med < 3 && v > med && d < islet)) continue;
+      if (!by && [-1, 1, -n, n, -n - 1, -n + 1, n - 1, n + 1].map((i) => Math.abs(S[o + i] - med)).sort((a, b) => a - b)[5] > d * share) continue;
+      G[o] = Math.round(med); k++;
+      for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) hit[o + j * n + i] = 1;
+    }
+    if (!k) break;
+  }
+  return hit;
+}
+
 export async function loadGround(id) {
   const name = `ground-${id}`;
   const raw = await loadAsset(name);
@@ -64,6 +88,7 @@ export async function loadGround(id) {
   const meta = raw.meta;
   releaseAsset(name);
   const hiHalf = meta.inner * 500, hoHalf = meta.outer * 500;
+  despike(hi, meta.hiN, 25, 40, 0.35); despike(ho, meta.hoN, 60, 150, 0.12);
   const sIn = sampler(hi, meta.hiN, hiHalf);
   const sOut = sampler(ho, meta.hoN, hoHalf);
   const edge = hiHalf * 0.9;
@@ -79,7 +104,9 @@ export async function loadGround(id) {
     return e + (sOut(x, z) - e) * k;
   };
   const byz = /^constantinople/.test(id);
-  if (byz) elevation = medievalShore(elevation, ([lon, lat]) => [(lon - meta.lon) * 111320 * Math.cos((meta.lat * Math.PI) / 180), (meta.lat - lat) * 110574]);
+  const toXZ = ([lon, lat]) => [(lon - meta.lon) * 111320 * Math.cos((meta.lat * Math.PI) / 180), (meta.lat - lat) * 110574];
+  if (byz) elevation = medievalShore(elevation, toXZ);
+  if (id === 'sluys-1340') elevation = lostInlet(elevation, toXZ, ZWIN);
   /** Rendered surface height (world y) including micro-relief on land. */
   const height = (x, z) => {
     const e = elevation(x, z);
@@ -101,8 +128,11 @@ export async function loadGround(id) {
     const at = ([lon, lat]) => [((lon - meta.lon) * 111320 * Math.cos((meta.lat * Math.PI) / 180) + hiHalf) / (2 * hiHalf) * cv.width, ((meta.lat - lat) * 110574 + hiHalf) / (2 * hiHalf) * cv.width];
     ctx.strokeStyle = 'rgb(24,43,58)'; ctx.lineCap = 'round'; ctx.lineWidth = 95 / ((2 * hiHalf) / cv.width);
     for (const [a, b] of [[[28.96314,41.02332],[28.96703,41.02493]],[[28.96555,41.02147],[28.96783,41.02378]],[[28.97225,41.01872],[28.97412,41.02131]],[[28.9679,41.01966],[28.97124,41.01897]]]) { ctx.beginPath(); ctx.moveTo(...at(a)); ctx.lineTo(...at(b)); ctx.stroke(); }
-    // and the fill outside the sea walls, back to water.
-    const U = (2 * hiHalf) / cv.width, [ax, ay] = at([28.920, 41.0445]).map(Math.floor), [ex, ey] = at([28.998, 40.986]).map(Math.ceil), im = ctx.getImageData(ax, ay, ex - ax, ey - ay), D = im.data;
+  }
+  // The fill outside Constantinople's sea walls, and the fields that were the Zwin, back to water.
+  const lost = byz ? [[28.920, 41.0445], [28.998, 40.986]] : id === 'sluys-1340' ? [[3.29, 51.42], [3.43, 51.305]] : null;
+  if (lost) {
+    const U = (2 * hiHalf) / cv.width, [[ax, ay], [ex, ey]] = lost.map((q, i) => toXZ(q).map((v) => Math.max(0, Math.min(cv.width, Math[i ? 'ceil' : 'floor']((v + hiHalf) / U))))), im = ctx.getImageData(ax, ay, ex - ax, ey - ay), D = im.data;
     for (let r = 0; r < im.height; r++) for (let c = 0; c < im.width; c++) if (elevation.seaward((ax + c + 0.5) * U - hiHalf, (ay + r + 0.5) * U - hiHalf) > 9) { const i = (r * im.width + c) * 4; D[i] = 24; D[i + 1] = 43; D[i + 2] = 58; }
     ctx.putImageData(im, ax, ay);
   }

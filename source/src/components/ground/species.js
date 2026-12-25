@@ -59,14 +59,7 @@ export const SPECIES = {
       o.branch.length[1] = 16; o.branch.length[2] = 10; o.branch.force.strength = 0.02;
     },
   },
-  cypress: {
-    base: 'Pine Medium', seed: 911, leaf: [0.05, 0.09, 0.04], size: [10, 20], conifer: true,
-    tune(o) {
-      // Italian cypress: a dark flame-shaped column, branches held tight against the trunk.
-      o.branch.angle[1] = 18; o.branch.children[0] = 70; o.branch.start[1] = 0.04;
-      o.branch.length[1] = 7; o.branch.force.strength = 0.04; o.leaves.count = 30; o.leaves.size = 1.2;
-    },
-  },
+  cypress: { cypress: true, seed: 911, leaf: [0.05, 0.088, 0.036], size: [10, 20], conifer: true },
   olive: {
     base: 'Oak Medium', seed: 8821, leaf: [0.15, 0.18, 0.11], size: [5, 9],
     tune(o) {
@@ -255,6 +248,46 @@ function growPalm(sp) {
   return { bark, leaves, src: { barkMat, leafMap: palmFrond(), alphaTest: 0.4 }, ez: null };
 }
 
+// ---------------------------------------------------------------- Italian cypress
+/** Upright sprays of scale leaves, alpha-cut at the edges, dense in the middle (v up the spray). */
+function cypressSpray() {
+  return canvasTex(256, 256, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    const r = rngOf(411);
+    for (let i = 0; i < 950; i++) {
+      const v = r(), u = (r() + r() + r()) / 1.5 - 1, wide = 0.47 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + v * 0.88)), 0.7);
+      const px = w * (0.5 + u * wide), py = h * (1 - v * 0.94), len = 16 + r() * 22, lean = u * 0.55 + (r() - 0.5) * 0.5, tone = 95 + r() * 105;
+      x.strokeStyle = `rgb(${tone},${tone},${tone * 0.94})`; x.lineWidth = 2.6 + r() * 2.6; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + lean * len * 0.3, py - len * 0.55, px + lean * len, Math.max(2, py - len)); x.stroke();
+    }
+  });
+}
+
+/** A dark flame-shaped column: a closed core with sprays laid up against it like tiles, a short bare foot. */
+function growCypress(sp) {
+  const r = rngOf(sp.seed), ph = [r() * 6.28, r() * 6.28, r() * 6.28];
+  const rad = (t, a) => 0.088 * Math.pow(Math.min(1, t / 0.24), 0.5) * Math.pow(Math.max(0, 1 - t), 0.62) * 1.16 * (1 + 0.09 * Math.sin(a * 2 + ph[0] + t * 3) + 0.07 * Math.sin(a * 5 + ph[1] - t * 9) + 0.05 * Math.sin(t * 31 + ph[2] + a));
+  const Y = (t) => 0.055 + 0.93 * t, pos = [], nrm = [], uv = [], idx = [];
+  const RS = 12, LS = 16;
+  for (let j = 0; j <= LS; j++) for (let i = 0; i <= RS; i++) { const t = j / LS, a = (i / RS) * Math.PI * 2, q = rad(t, a) * 0.74; pos.push(Math.cos(a) * q, Y(t) * 0.985, Math.sin(a) * q); nrm.push(Math.cos(a), 0.2, Math.sin(a)); uv.push(0.42 + 0.16 * (i % 2), 0.3 + 0.2 * (j % 2)); }
+  for (let j = 0; j < LS; j++) for (let i = 0; i < RS; i++) { const a = j * (RS + 1) + i, c = a + RS + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
+  const N = 560, up = new THREE.Vector3(), side = new THREE.Vector3(), out = new THREE.Vector3(), p = new THREE.Vector3();
+  for (let k = 0; k < N; k++) {
+    // As many to a square of surface low as high; the golden angle keeps them from lining up.
+    const t = 1 - Math.pow(1 - (k + r()) / N, 0.72), a = k * 2.39996 + r() * 0.5, q = rad(t, a), hh = (0.062 + r() * 0.05) * (1 - 0.35 * t), ww = hh * (0.36 + r() * 0.16), tilt = 0.1 + r() * 0.16, roll = (r() - 0.5) * 0.4, turn = a + (r() - 0.5) * 0.7;
+    out.set(Math.cos(turn), 0, Math.sin(turn)); side.set(-out.z, 0, out.x); up.set(0, 1, 0).addScaledVector(out, tilt - 0.35 * t * t).addScaledVector(side, roll).normalize(); side.addScaledVector(up, -side.dot(up)).normalize();
+    p.set(Math.cos(a) * q * 0.86, Y(t) - hh * 0.35, Math.sin(a) * q * 0.86);
+    const b = pos.length / 3; for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { pos.push(p.x + side.x * x * ww + up.x * y * hh, p.y + side.y * x * ww + up.y * y * hh, p.z + side.z * x * ww + up.z * y * hh); nrm.push(Math.cos(a), 0.25, Math.sin(a)); uv.push((x + 1) / 2, y); }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const geo = (P, n, q, i) => { const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); m.setAttribute('uv', new THREE.Float32BufferAttribute(q, 2)); m.setIndex(i); return m; };
+  const bp = [], bn = [], bu = [], bi = [], BS = 8;
+  for (let j = 0; j <= 3; j++) for (let i = 0; i <= BS; i++) { const a = (i / BS) * Math.PI * 2, t = j / 3, q = 0.017 - 0.006 * t + 0.008 * Math.exp(-t * 9); bp.push(Math.cos(a) * q, t * 0.5, Math.sin(a) * q); bn.push(Math.cos(a), 0, Math.sin(a)); bu.push(i / BS, t * 5); }
+  for (let j = 0; j < 3; j++) for (let i = 0; i < BS; i++) { const a = j * (BS + 1) + i, c = a + BS + 1; bi.push(a, c, a + 1, a + 1, c, c + 1); }
+  const barkTex = canvasTex(64, 128, (x, w, h) => { x.fillStyle = '#75685a'; x.fillRect(0, 0, w, h); const q = rngOf(5); for (let i = 0; i < 260; i++) { const l = 60 + q() * 90; x.fillStyle = `rgba(${l + 12},${l + 2},${l - 10},0.5)`; x.fillRect(q() * w, q() * h, 1 + q() * 2, 8 + q() * 34); } });
+  return { bark: geo(bp, bn, bu, bi), leaves: geo(pos, nrm, uv, idx), src: { barkMat: new THREE.MeshStandardMaterial({ map: barkTex, color: '#ffffff', roughness: 1 }), leafMap: cypressSpray(), alphaTest: 0.4 }, ez: null };
+}
+
 /**
  * Grows a species: { bark, leaves, src: { barkMat, leafMap, alphaTest }, ez }, scaled so its
  * height (or crown width / 1.25) is 1, with 32-bit indices and crown normals bent outwards.
@@ -273,7 +306,7 @@ function shapeCrown(bark, leaves, form) {
 
 export function growSpecies(key) {
   const sp = SPECIES[key] || SPECIES.oak;
-  const g = sp.palm ? growPalm(sp) : growEz(sp);
+  const g = sp.palm ? growPalm(sp) : sp.cypress ? growCypress(sp) : growEz(sp);
   const { bark, leaves } = g;
   if (sp.form) shapeCrown(bark, leaves, sp.form);
   bark.computeBoundingBox(); leaves.computeBoundingBox();

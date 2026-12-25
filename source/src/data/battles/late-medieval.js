@@ -62,7 +62,7 @@ export default defineBattles('late-medieval', [
     commanders: { sideA: ['Edward III', 'Robert Morley'], sideB: ['Hugues Quiéret', 'Nicolas Béhuchet', 'Barbavera'] },
     forces: { sideA: [12000, 20000], sideB: [19000, 20000], note: 'About 120–160 English ships against about 213 French; manpower ' + EV.toLowerCase() + '.' },
     casualties: { sideA: null, sideB: [16000, 20000], note: 'Contemporary chroniclers claim 16,000–20,000 French dead; the true figure is uncertain.' },
-    terrain: 'The estuary of the Zwin near Sluis, with the French fleet chained together in three lines.',
+    terrain: 'The estuary of the Zwin near Sluis, with the French fleet chained together in three lines. The inlet has since silted up and is farmland today; the ground view restores it, with an approximate shoreline.',
     weather: 'Afternoon; the English attacked with wind and sun behind them.',
     tactics: 'The French fleet was chained into floating fortresses blocking the estuary. Edward manoeuvred so the wind and sun were at his back and attacked with ships carrying archers alongside ships carrying men-at-arms. English longbowmen swept the French decks before boarding parties took the ships one by one.',
     keyMoment: 'English archers cleared the chained French decks with arrow storms before the boarders went in.',

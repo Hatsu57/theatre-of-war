@@ -27,3 +27,20 @@ export function medievalShore(elevation, toXZ) {
   };
   f.seaward = seaward; return f;
 }
+
+/**
+ * The Zwin in 1340: the inlet from the North Sea past Cadzand up to Sluis, silted up since and now farmland.
+ * [lon, lat, half the width in metres]. Its course is known; the width is an approximation, no source gives one.
+ */
+export const ZWIN = [[3.345, 51.412, 2600], [3.360, 51.374, 1900], [3.374, 51.347, 1500], [3.384, 51.326, 950], [3.386, 51.313, 420]];
+/** Wraps an elevation function so that a lost inlet is under water again. seaward(x, z): metres inside its shore (negative on land). */
+export function lostInlet(elevation, toXZ, course) {
+  const L = course.map(([lon, lat, w]) => [...toXZ([lon, lat]), w]);
+  const seaward = (x, z) => {
+    let best = -1e9;
+    for (let i = 0; i < L.length - 1; i++) { const [ax, az, aw] = L[i], dx = L[i + 1][0] - ax, dz = L[i + 1][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); best = Math.max(best, aw + (L[i + 1][2] - aw) * t - Math.hypot(x - ax - dx * t, z - az - dz * t)); }
+    return best + 70 * Math.sin(x * 0.0041 + 1.3) * Math.sin(z * 0.0033) + 24 * Math.sin(x * 0.013 - z * 0.009); // no shore is drawn with a ruler
+  };
+  const f = (x, z) => { const e = elevation(x, z), d = seaward(x, z); return d > 0 ? Math.min(e, Math.max(-7, 1 - d * 0.12)) : d > -60 ? Math.max(e, 1) : e; };
+  f.seaward = seaward; return f;
+}

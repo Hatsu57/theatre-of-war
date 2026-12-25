@@ -344,17 +344,17 @@ function leafBlade(z0, len, w, th = 0.004) {
   const g = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: false, curveSegments: 6 });
   return g.translate(0, 0, -th / 2).rotateX(Math.PI / 2).translate(0, 0, z0);
 }
+/** A two-edged or single-edged blade: thin at the edges, with a ridge along the middle, narrowing towards the point. */
 function blade(z0, len, w, th = 0.003, curve = 0, tip = 0.25) {
-  const s = new THREE.Shape();
-  s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0);
-  s.lineTo(w / 2 + curve * 0.3, len * (1 - tip)); s.lineTo(curve, len); s.lineTo(-w / 2 + curve * 0.6, len * (1 - tip * 0.6)); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: false });
-  // shape in x/y (length along +y) → length along +z, flat in the hand's x/z plane… blade edge up/down: flat faces ±x
-  g.translate(0, 0, -th / 2);
-  g.applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI / 2)); // y → z
-  g.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.PI / 2)); // edges up/down
-  g.translate(0, 0, z0);
-  return g;
+  // rows along the length: [z, middle of the blade, half width, half thickness]
+  const rows = [[0, 0, w / 2, th * 0.75], [len * (1 - tip), curve * 0.45, (w / 2) * 0.76, th * 0.6], [len, curve, 0.0004, 0.0003]], pos = [], uv = [];
+  const quad = (p, q, r, s) => { for (const v of [p, q, r, p, r, s]) { pos.push(...v); uv.push(0, 0); } };
+  for (let i = 0; i < 2; i++) for (const k of [1, -1]) {
+    const [z, m, h, t] = rows[i], [Z, M, H, T] = rows[i + 1], a = (e) => [0, m + e * h, z], A = (e) => [0, M + e * H, Z], c = [k * t, m, z], C = [k * T, M, Z];
+    if (k > 0) { quad(c, a(1), A(1), C); quad(a(-1), c, C, A(-1)); } else { quad(a(1), c, C, A(1)); quad(c, a(-1), A(-1), C); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  return g.translate(0, 0, z0);
 }
 
 /**

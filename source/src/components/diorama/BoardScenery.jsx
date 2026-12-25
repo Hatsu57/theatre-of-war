@@ -7,7 +7,7 @@ import { useStore } from '../../store/useStore.js';
 import { gfxNumbers } from '../../render/gfx.js';
 import { recordedWeather, treeSeason, autumnTint } from '../../utils/weather.js';
 import { battleLight } from './battleLight.js';
-import { createSkyDome } from '../../render/sky.js';
+import { CloudSky } from '../../render/clouds.js';
 import { battleClimate } from '../../utils/battleClimate.js';
 import { buildTreeKit, impostorMaterial } from '../ground/trees.js';
 import { speciesFor, pickSpecies } from '../ground/species.js';
@@ -132,7 +132,7 @@ export function BoardTrees({ replay, battle, heightFn, isMobile, blocked }) {
     trees.forEach((t, i) => { variant[i] = t.v; tint.set(t.tint, i * 3); });
     ig.setAttribute('aVariant', new THREE.InstancedBufferAttribute(variant, 1));
     ig.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3));
-    const mesh = new THREE.InstancedMesh(ig, impostorMaterial(kit.atlas, fade, time, far, { fade3d: true, eye, bright: 1.45 * lit.level, cut: season.bare ? 0.2 : 0.4 }), n);
+    const mesh = new THREE.InstancedMesh(ig, impostorMaterial(kit.atlas, fade, time, far, { sun: battleLight(battle).dir, fade3d: true, eye, bright: 1.45 * lit.level, cut: season.bare ? 0.2 : 0.4 }), n);
     mesh.customDepthMaterial = impostorMaterial(kit.atlas, fade, time, far, { fade3d: true, eye, depth: true, cut: season.bare ? 0.2 : 0.4 });
     const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     trees.forEach((t, i) => mesh.setMatrixAt(i, m.compose(p.set(t.x, t.y, t.z), qt, s.set(t.w, t.h, t.w))));
@@ -289,14 +289,17 @@ export function BoardGrass({ replay, battle, heightFn, isMobile }) {
 
 // ---------------------------------------------------------------- sky
 /** Sky behind the board in the recorded weather, so a low camera looks out at sky, not void. */
-export function BoardSky({ battle }) {
-  const time = useMemo(() => ({ value: 0 }), []);
-  const dome = useMemo(() => createSkyDome({ weather: recordedWeather(battle), light: battleLight(battle), sun: battleLight(battle).dir, time }), [battle, time]);
-  useEffect(() => () => { dome.geometry.dispose(); dome.material.dispose(); }, [dome]);
+export function BoardSky({ battle, isMobile }) {
+  const q = useStore((st) => gfxNumbers(st.gfx).terrain), { gl } = useThree();
+  // The same sky as the ground view: scattered sunlight and clouds with depth (render/clouds.js), a step coarser.
+  const sky = useMemo(() => {
+    const L = battleLight(battle), w = recordedWeather(battle), land = battle.type === 'naval' ? [0.03, 0.06, 0.08] : w.snow ? [0.6, 0.63, 0.68] : [0.13, 0.13, 0.07];
+    return new CloudSky({ weather: w, sun: L.dir, q: Math.max(0, Math.min(2, q)), mobile: isMobile, seed: battle.id.length * 0.37 + battle.year * 0.013, wind: w.wind ?? 0.2, land, night: L.night, radius: 50 });
+  }, [battle, q, isMobile]);
+  useEffect(() => () => sky.dispose(), [sky]);
   useFrame(({ camera, clock }) => {
-    time.value = clock.elapsedTime;
-    dome.parent?.worldToLocal(dome.position.copy(camera.position));
-    if (import.meta.env.DEV) window.__boardRoot = dome.parent;
+    sky.update(gl, camera, clock.elapsedTime);
+    if (import.meta.env.DEV) window.__boardRoot = sky.dome.parent;
   });
-  return <primitive object={dome} />;
+  return <primitive object={sky.dome} />;
 }

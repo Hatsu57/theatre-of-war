@@ -235,7 +235,7 @@ const frag = /* glsl */ `
     // A blade is folded along its midrib: tilt the normal across the width.
     N = normalize(N + vSideW * (vU - 0.5) * 1.2);
     N = normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.12 + 0.6 * vNear));
-    float shadow = getShadowMask();
+    float shadow = getShadowMask() * towCloud(vWorld);
     // Pasture is a mix of blade shades: mostly living green, some yellow-green, and dead straw
     // that becomes common in dry summers.
     vec3 c = vColor;
@@ -264,7 +264,7 @@ const frag = /* glsl */ `
     float lam = mix(1.0, clamp((dot(N, L) + 0.4) / 1.4, 0.0, 1.0) / up, 0.15 + 0.7 * vNear);
     float trans = pow(max(dot(-V, L), 0.0), 4.0) * vT * 0.8 * (1.0 - 0.7 * step(0.5, vPart)) * vNear;
     vec3 sun = uSunCol * uSunI * uLit.x * shadow;
-    vec3 amb = uSky * uLit.y;
+    vec3 amb = uSky * vec3(0.9, 0.96, 1.1) * uLit.y;
     vec3 H = normalize(L + V);
     float spec = pow(max(dot(N, H), 0.0), 40.0) * 0.10 * vT * vNear * (1.0 - step(0.5, vPart)); // waxy sheen
     vec3 blade = base * ao * (amb * (0.85 + 0.25 * vT) + sun * (lam + trans)) + uSunCol * uSunI * spec * shadow;
@@ -321,7 +321,7 @@ export function createGrass({ g, isMobile, time, light, classify, season, range 
     uniforms: litUniforms({
       uPix: frameHeight, uTint: tint ? tint.map : { value: null }, uTintBox: tint ? tint.box : { value: new THREE.Vector3(0, 0, 1) }, uTintOn: tint ? tint.on : { value: 0 },
       // (the board's ground is lit by the scene's lamps, the Ground View's by its own shader: terrain.js)
-      uLit: { value: tint ? new THREE.Vector2((0.8 * light.sun.y) / Math.max(light.sun.y, 0.4), 0.624) : new THREE.Vector2(0.46, 0.75) },
+      uLit: { value: tint ? new THREE.Vector2((0.8 * light.sun.y) / Math.max(light.sun.y, 0.4), 0.744) : new THREE.Vector2(0.46, 0.75) },
       uTime: time, uRadius: { value: new THREE.Vector2(R * 0.72, R) }, uWind: { value: new THREE.Vector2(0.8, 0.45).multiplyScalar(0.6 + wind * 1.2) }, uCamLocal: { value: new THREE.Vector3() },
       uSun: { value: light.sun }, uSunCol: { value: new THREE.Color(light.sunColor) }, uSky: { value: new THREE.Color(light.sky) },
       uSunI: { value: light.sunI }, uSnow: { value: light.snow }, uDry: { value: season.dry ? 1 : 0.7 * (season.dormant || 0) },

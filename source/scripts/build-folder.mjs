@@ -14,7 +14,7 @@ cpSync('public/data', join(OUT, 'data'), { recursive: true, dereference: true, f
 if (existsSync('public/media')) cpSync('public/media', join(OUT, 'media'), { recursive: true });
 for (const f of ['README.md', 'LICENSE']) if (existsSync(f)) copyFileSync(f, join(OUT, f));
 if (existsSync('scripts/OPEN-ME-OFFLINE.txt')) copyFileSync('scripts/OPEN-ME-OFFLINE.txt', join(OUT, 'OPEN-ME-OFFLINE.txt'));
-for (const f of ['WHATS-NEW-v6-stage4.md', 'WHATS-NEW-v6-stage3.md', 'WHATS-NEW-v6-stage2.md', 'WHATS-NEW-v6.md', 'WHATS-NEW-v5.md', 'TACTICAL-REPLAYS.md']) if (existsSync(join('release', f))) copyFileSync(join('release', f), join(OUT, f));
+for (const f of ['WHATS-NEW-v7.md', 'WHATS-NEW-v6-stage4.md', 'WHATS-NEW-v6-stage3.md', 'WHATS-NEW-v6-stage2.md', 'WHATS-NEW-v6.md', 'WHATS-NEW-v5.md', 'TACTICAL-REPLAYS.md']) if (existsSync(join('release', f))) copyFileSync(join('release', f), join(OUT, f));
 
 let total = 0, files = 0;
 const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); const s = statSync(p); if (s.isDirectory()) walk(p); else { total += s.size; files++; } } };

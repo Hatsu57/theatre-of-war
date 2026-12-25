@@ -140,6 +140,11 @@ function angles(mounted, ph, loc, mel, dead, aim0, fire, style, seed, time, tr) 
   }
   A[15] += 0.1 * recoil; A[36] -= 0.32 * recoil;
   if (stag > 0) { A[3] -= 0.42 * stag; A[4] += (seed - 0.5) * 0.7 * stag; A[6] -= 0.25 * stag; off[2] -= 0.05 * stag; if (!mounted) { A[21] -= 0.25 * stag; A[24] += 0.3 * stag; } }
+  if (!mounted && tr.kneel) { // down on the right knee, the left foot planted before him, sitting back a little
+    const k = tr.kneel * live, j = (seed - 0.5) * 0.16, L = [-1.4 + j, 0.05, 0.1, 1.42 - j, 0, 0, 0.06, -0.12, -0.1, 1.8, 0, 0];
+    for (let i = 0; i < 12; i++) A[21 + i] += (L[i] - A[21 + i]) * k;
+    A[3] += 0.12 * k * calm; off[2] -= 0.03 * k;
+  }
   if (mounted && tr.tw) { const y = tr.tw * mel * live; A[4] += y * 0.7; A[7] += y * 0.45; }
   if (dead > 0) {
     const h1 = hash(seed * 3.1) - 0.5, h2 = hash(seed * 5.7) - 0.5;
@@ -407,19 +412,19 @@ function ride() {
   }
 }
 const ANK = [0.06, 0.055, -0.004];
-function plant(mounted, loc, dead, gsx, gsz) {
+function plant(mounted, loc, dead, gsx, gsz, kneel = 0) {
   const legs = [[7, 8, XB.footL, 1], [9, 10, XB.footR, -1]];
   const y = [0, 0];
   if (mounted) ride();
   if (!mounted && dead < 0.5) {
     for (let i = 0; i < 2; i++) { xf(legs[i][1], legs[i][3] * ANK[0], ANK[1], ANK[2]); y[i] = ry - ANK[1] - rx * gsx - rz * gsz; }
-    const low = min(y[0], y[1]);
+    const low = kneel > 0.5 ? y[0] : min(y[0], y[1]);
     for (let b = 0; b < 13; b++) T[b * 3 + 1] -= low;
     T[XB.gearL * 3 + 1] -= low; T[XB.gearR * 3 + 1] -= low;
     y[0] -= low; y[1] -= low;
     const k = 1 - sst(0.1, 0.4, loc);
     // standing or fighting: both feet on the ground
-    if (k > 0) for (let i = 0; i < 2; i++) if (y[i] > 0.002) {
+    if (k > 0) for (let i = 0; i < (kneel > 0.5 ? 1 : 2); i++) if (y[i] > 0.002) {
       const [u, l, , s] = legs[i]; xf(l, s * ANK[0], ANK[1], ANK[2]);
       reach(u, l, s * ANK[0], ANK[1], ANK[2], rx, ry - y[i] * k, rz); y[i] *= 1 - k;
     }
@@ -427,7 +432,7 @@ function plant(mounted, loc, dead, gsx, gsz) {
   for (let i = 0; i < 2; i++) {
     const [, l, f, s] = legs[i];
     copyBone(f, l);
-    if (dead < 0.5) {
+    if (dead < 0.5 && !(kneel > 0.5 && i)) { // (kneeling, the hinder foot stands on its toes)
       rot(l, 0, 0, 1);
       const a = atan2(rx, rz) / 2, n = 1 / sqrt(1 + gsx * gsx + gsz * gsz), k = mounted ? 0.9 : 1 - 0.75 * sst(0.015, 0.11, y[i]);
       // level with the ground, heading the way the shin faces
@@ -698,7 +703,7 @@ export function poseMan(rig, lay, out, at, anim, act, tr, st, time, dt, level) {
   } else {
     if (tr.rag) tr.rag = null;
     angles(mounted, anim[0], anim[1], mel, dead, act[0], act[1], style, seed, time, tr);
-    skeleton(mounted); plant(mounted, anim[1], dead, gsx, gsz);
+    skeleton(mounted); plant(mounted, anim[1], dead, gsx, gsz, tr.kneel || 0);
     hands(style, dead, mel, tr, level < 2 && dt > 0 && dt < 0.1 ? st : null, dt);
     if (dead > 0.5) limp(); else arms(style, act[0], level < 2 && dt > 0 && dt < 0.1 ? st : null, dt);
   }

@@ -23,18 +23,25 @@ import { speciesFor, pickSpecies } from './species.js';
 import { climateAt } from '../../utils/mapPaint.js';
 import { bareLand } from '../../utils/battleClimate.js';
 import { buildSiege, siegeFor } from './siegeSite.js';
+import { seaGeometry } from './ocean.js';
+import { buildFleet } from './fieldFleet.js';
+import { AIR } from '../../render/air.js';
+import { CloudSky } from '../../render/clouds.js';
+import { buildField } from './fieldArmy.js';
+import { REPLAYS } from '../../data/replays.js';
 import { loadFiguresFor } from '../diorama/figureParts.js';
 import Pipeline from '../../render/Pipeline.jsx';
 import FrameLoop from '../../render/FrameLoop.jsx';
 import { gfxNumbers, markGroundPending, clearGroundPending, gpuCached, GROUND_RAMP, groundOff } from '../../render/gfx.js';
 import { exitGroundView } from '../../utils/actions.js';
+import { battleSun } from '../diorama/battleLight.js';
 import { recordedWeather, dormancy, treeSeason, autumnTint } from '../../utils/weather.js';
 
 const noRaycast = () => null;
 
 // ---------------------------------------------------------------- atmosphere from the dossier
-function atmosphereFor(battle) {
-  const { month, snow, fog, rain, wet, dust, overcast, wind } = recordedWeather(battle);
+function atmosphereFor(battle, tier, isMobile) {
+  const { month, snow, fog, rain, wet, dust, overcast, wind, text } = recordedWeather(battle), when = battleSun(battle, text), night = !!when.night; // fought in the dark: the moon takes the sun's place
   // Mid-morning sun: elevation from latitude and season, azimuth south-east. Before a besieged town it stands
   // on the camp's side (morning or afternoon), so that the walls seen from the lines are lit.
   const camp = siegeFor(battle)?.camp;
@@ -42,23 +49,26 @@ function atmosphereFor(battle) {
   const noon = 90 - Math.abs(battle.lat - decl);
   const elev = THREE.MathUtils.degToRad(Math.max(7, noon * 0.72));
   const az = THREE.MathUtils.degToRad(camp === undefined ? 135 : THREE.MathUtils.clamp(camp + (camp > 180 ? -42 : 42), 105, 255));
-  const sun = new THREE.Vector3(Math.cos(elev) * Math.sin(az), Math.sin(elev), -Math.cos(elev) * Math.cos(az));
-  const haze = fog ? '#c8ccd0' : dust ? '#cdbb9c' : overcast ? '#aab2ba' : snow ? '#d2dbe4' : '#bccbdc';
-  const density = fog ? 1.6e-4 : dust ? 9e-5 : rain ? 7e-5 : overcast ? 5e-5 : 3.4e-5;
+  const sun = night ? when.dir.clone() : new THREE.Vector3(Math.cos(elev) * Math.sin(az), Math.sin(elev), -Math.cos(elev) * Math.cos(az));
   // Summer drought browns the grass in the south.
   const dry = !wet && !snow && month >= 6 && month <= 9 ? (battle.lat < 44 ? 1 : battle.lat < 50 ? 0.5 : 0.2) : 0;
   const bare = bareLand(battle);
+  const dull = overcast || fog, seed = [...battle.id].reduce((q, c) => (q * 31 + c.charCodeAt(0)) % 9973, 7) / 97;
+  const sky = new CloudSky({ weather: { snow, fog, rain, wet, dust, overcast }, sun, night, q: Math.max(0, tier.terrain ?? 2), mobile: isMobile, seed, wind, dry: Math.max(dry, bare), land: snow ? [0.6, 0.63, 0.68] : bare > 0.5 ? [0.32, 0.25, 0.16] : [0.1, 0.12, 0.05], shade: dull ? null : { x: 0, z: 0, half: 4200, k: 0.66 } });
+  const hex = (c) => `#${new THREE.Color(...c).getHexString()}`, air = sky.air;
+  Object.assign(AIR.sun, { x: sun.x, y: sun.y, z: sun.z }); { const k = night ? 0 : dull ? 0.1 : 0.5; Object.assign(AIR.glow, { x: air.glow[0] * k, y: air.glow[1] * k, z: air.glow[2] * k }); }
+  const warm = new THREE.Color(...air.sun).lerp(new THREE.Color(1, 0.98, 0.95), dull ? 0.8 : 0.25);
   return {
+    night, skyFill: night ? new THREE.Color(0.055, 0.085, 0.16) : new THREE.Color(...air.horizon.map((v, i) => v * 0.65 + air.zenith[i] * 0.6 + 0.04)), landFill: night ? new THREE.Color(0.018, 0.024, 0.04) : new THREE.Color(...sky.ground.map((v) => v * 1.5 + 0.06)),
+    sky, foot: snow ? 90 : 160, low: fog ? 1.6e-3 : dust ? 3.2e-4 : rain ? 1.5e-4 : overcast ? 9e-5 : 6e-5,
     bare, month, dormant: dormancy(battle, month), trees: treeSeason(battle, month), wind, rain: rain ? 1 : 0,
     fresh: snow || bare > 0.5 ? 0 : Math.max(0, 1 - dormancy(battle, month)) * (1 - 0.85 * dry) * (month >= 4 && month <= 6 ? 1 : 0.5), // how green the grass is growing
     // Shell-hole fields where the ground was fought over by artillery for months.
     modern: battle.year >= 1900,
     crater: /verdun|somme|ypres|passchendaele/.test(battle.id) ? 0.8 : /stalingrad/.test(battle.id) ? 0.35 : battle.year >= 1914 && battle.year <= 1918 && battle.type !== 'naval' ? 0.25 : 0,
-    sun, haze, density, snow: snow ? 1 : 0, wet: wet ? 1 : 0, dry, overcast: overcast || fog,
-    sunColor: overcast || fog ? '#d9dde2' : elev < 0.35 ? '#ffd9a8' : '#fff1dc',
-    sunIntensity: overcast || fog ? 0.9 : 2.3,
-    zenith: fog ? '#9ea6ae' : overcast ? '#7d8894' : '#3d6db3',
-    cover: fog ? 0.9 : rain ? 0.85 : overcast ? 0.7 : 0.15,
+    sun, haze: hex(air.horizon), density: fog ? 4e-4 : dust ? 1.2e-4 : rain ? 1.1e-4 : overcast ? 7e-5 : 3.6e-5, snow: snow ? 1 : 0, wet: wet ? 1 : 0, dry, overcast: overcast || fog,
+    sunColor: night ? '#9db6e8' : `#${warm.getHexString()}`,
+    sunIntensity: night ? 0.62 : overcast || fog ? 0.9 : 2.3,
   };
 }
 
@@ -181,7 +191,7 @@ function Forest({ g, origin, isMobile, time, atmo, tier, exclude, extra, view })
 
   // Impostors for every tree (they fade in beyond the 3D radius), by squares of 900 m so that those out of view are skipped.
   const imp = useMemo(() => {
-    const mat = impostorMaterial(kit.atlas, fade, time, far, { cut: atmo.trees.bare ? 0.2 : 0.45 }), geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), group = new THREE.Group(), squares = new Map();
+    const mat = impostorMaterial(kit.atlas, fade, time, far, { sun: atmo.sun, bright: atmo.night ? 0.16 : 1, cut: atmo.trees.bare ? 0.2 : 0.45 }), geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), group = new THREE.Group(), squares = new Map();
     for (const t of trees.list) { const k = `${Math.floor(t.x / 900)},${Math.floor(t.z / 900)}`; let l = squares.get(k); if (!l) squares.set(k, (l = [])); l.push(t); }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     for (const list of squares.values()) {
@@ -323,70 +333,19 @@ function Sun({ atmo, tier, isMobile }) {
 }
 
 // ---------------------------------------------------------------- sky
-const skyVert = /* glsl */ `
-  varying vec3 vDir;
-  void main() {
-    vDir = normalize((modelMatrix * vec4(position, 1.0)).xyz - cameraPosition);
-    vec4 p = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
-    gl_Position = p.xyww;
-  }
-`;
-const skyFrag = /* glsl */ `
-  uniform vec3 uSun;
-  uniform vec3 uSunCol;
-  uniform vec3 uHorizon;
-  uniform vec3 uZenith;
-  uniform float uCover;
-  uniform float uTime;
-  varying vec3 vDir;
-  float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float vnoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash21(i), hash21(i + vec2(1, 0)), u.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), u.x), u.y);
-  }
-  float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.02 + 11.3; a *= 0.5; } return s; }
-  void main() {
-    vec3 d = normalize(vDir);
-    float h = d.y;
-    vec3 sky = mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.55));
-    float cs = max(dot(d, normalize(uSun)), 0.0);
-    sky += uSunCol * (pow(cs, 600.0) * 0.6 + pow(cs, 24.0) * 0.18 + pow(cs, 4.0) * 0.06) * (1.0 - 0.6 * uCover);
-    sky += uSunCol * smoothstep(0.99965, 0.9999, cs) * 6.0 * (1.0 - uCover);
-    if (h > 0.0) {
-      vec2 uv = d.xz / (h + 0.06) * 0.9 + vec2(uTime * 0.004, uTime * 0.0015);
-      float n = fbm(uv * 1.3);
-      float cov = mix(0.58, 0.36, uCover);
-      float cl = smoothstep(cov, cov + 0.22, n) * smoothstep(0.0, 0.12, h);
-      // Self-shadowed cloud bases: sample again towards the sun.
-      float n2 = fbm(uv * 1.3 + normalize(uSun.xz) * 0.08);
-      float lit = 0.8 + 0.35 * pow(cs, 3.0) - 0.35 * smoothstep(cov, cov + 0.4, n2);
-      vec3 cloud = mix(vec3(0.96, 0.96, 0.98), vec3(0.62, 0.65, 0.7), uCover) * lit;
-      sky = mix(sky, cloud, cl * 0.92);
-    }
-    sky = mix(sky, uHorizon, smoothstep(0.06, -0.02, h));
-    gl_FragColor = vec4(sky, 1.0);
-    #include <colorspace_fragment>
-  }
-`;
-
-function SkyDome({ atmo, time }) {
-  const ref = useRef();
-  const mat = useMemo(() => new THREE.ShaderMaterial({
-    vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: {
-      uSun: { value: atmo.sun }, uSunCol: { value: new THREE.Color(atmo.sunColor) },
-      uHorizon: { value: new THREE.Color(atmo.haze) }, uZenith: { value: new THREE.Color(atmo.zenith) },
-      uCover: { value: atmo.cover }, uTime: time,
-    },
-  }), [atmo, time]);
-  useEffect(() => () => mat.dispose(), [mat]);
-  useFrame(({ camera }) => ref.current?.position.copy(camera.position));
-  return (
-    <mesh ref={ref} material={mat} renderOrder={-1} frustumCulled={false} raycast={noRaycast}>
-      <sphereGeometry args={[1000, 48, 24]} />
-    </mesh>
-  );
+/** The sky, its clouds and their shadow on the land (render/clouds.js); it also lights men and buildings from above. */
+function Sky({ atmo, time }) {
+  const { gl, scene } = useThree();
+  const sky = atmo.sky;
+  const env = useRef(false);
+  const gi = gfxNumbers(useStore((s) => s.gfx)).gi;
+  useEffect(() => () => { sky.dispose(); scene.userData.skyEnv = null; }, [sky, scene]);
+  useFrame(({ camera }) => {
+    sky.update(gl, camera, time.value);
+    if (sky.ready && !env.current) { env.current = true; scene.userData.skyEnv = sky.environment(gl); if (gi >= 0) { scene.environment = scene.userData.skyEnv; scene.environmentIntensity = [0.45, 0.52, 0.6, 0.65][gi]; } }
+  });
+  // Without the sky's own light on things (Low), the plain light from above and below does all of it.
+  return <><primitive object={sky.dome} /><hemisphereLight args={[atmo.skyFill, atmo.landFill, (atmo.overcast ? 1.6 : 1.3) * (gi < 0 ? 1.45 : 0.95)]} /></>;
 }
 
 // ---------------------------------------------------------------- first-person camera
@@ -563,12 +522,14 @@ function SiteStar({ y, name, time }) {
 
 // ---------------------------------------------------------------- scene
 function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
-  const atmo = useMemo(() => atmosphereFor(battle), [battle]);
+  const atmo = useMemo(() => atmosphereFor(battle, tier, isMobile), [battle, tier.terrain, isMobile]); // eslint-disable-line react-hooks/exhaustive-deps
   const time = useMemo(() => ({ value: 0 }), []);
   const { scene, gl, camera } = useThree();
   // What the eye sees this frame: everything else in the scene is filled from it, so nothing behind the observer is drawn.
   const view = useMemo(() => new View(), []);
   useFrame(({ camera }) => { view.set(camera, atmo.sun, tier.shadowMap > 0 ? shadowReach(tier, isMobile) * 1.42 : 0); }, -2);
+  const seaRef = useRef();
+  useFrame(({ camera }) => seaRef.current?.position.set(camera.position.x, 0, camera.position.z));
   const nearHalf = [380, 500, 600, 760][Math.max(0, tier.terrain)];
   const built = useMemo(() => {
     const aniso = Math.min(16, gl.capabilities.getMaxAnisotropy());
@@ -579,7 +540,7 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
     const inner = innerGeometry(g, [200, 280, 360, 480][Math.max(0, tier.terrain)]);
     const outer = outerGeometry(g, isMobile ? 110 : 180);
     const hasSea = g.meta.hmin < 0.5 || [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].some(([a, b]) => g.elevation(g.hoHalf * a, g.hoHalf * b) < 1);
-    const sea = new THREE.PlaneGeometry(g.hoHalf * 2, g.hoHalf * 2, 1, 1).rotateX(-Math.PI / 2);
+    const sea = seaGeometry(g.hoHalf, !isMobile && tier.terrain >= 1);
     return { tIn, tOut, nIn, nOut, mats, inner, outer, sea, hasSea };
   }, [g, atmo, isMobile, time, gl, nearHalf, tier.terrain]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => {
@@ -608,19 +569,12 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
   }, [scene, atmo]);
   useFrame((state) => { time.value = state.clock.elapsedTime; });
 
-  // Start where the dossier puts the observer, pulled in to stay over the detailed ground.
-  const start = useMemo(() => {
-    const cam = battle.pov?.camera || { lon: battle.lon, lat: battle.lat, heightMeters: 3, headingDeg: 0, pitchDeg: 0 };
-    let x = (cam.lon - g.meta.lon) * 111320 * Math.cos(THREE.MathUtils.degToRad(g.meta.lat));
-    let z = -(cam.lat - g.meta.lat) * 110574;
-    const r = Math.hypot(x, z), lim = 6000;
-    if (r > lim) { x *= lim / r; z *= lim / r; }
-    return { x, z, eye: Math.max(1.7, cam.heightMeters || 2), yaw: -THREE.MathUtils.degToRad(cam.headingDeg || 0), pitch: THREE.MathUtils.degToRad(cam.pitchDeg || 0) };
-  }, [battle, g]);
-  const origin = useMemo(() => [start.x, start.z], [start]);
-
-  useEffect(() => { const id = requestAnimationFrame(() => requestAnimationFrame(() => onReady())); return () => cancelAnimationFrame(id); }, [onReady]);
-  const siteY = Math.max(g.height(0, 0), 0);
+  // An open battlefield: the two armies drawn up at life size (fieldArmy.js). Siege sites have their own scenery.
+  const field = useMemo(() => {
+    if (siegeFor(battle)) return null;
+    try { return (battle.type === 'naval' ? buildFleet : buildField)(g, battle, { replay: REPLAYS[battle.id], isMobile, tier, time, classify, atmo, rand: rng(battle.id.length * 7919 + battle.year * 31) }); } catch (e) { console.warn('field', e); return null; }
+  }, [g, battle, isMobile, time, tier.terrain, tier.effects, atmo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => field?.dispose(), [field]);
   // Siege sites: walls, town, camp and armies at real scale.
   const siege = useMemo(() => {
     const aniso = Math.min(tier.anisotropy, gl.capabilities.getMaxAnisotropy());
@@ -632,20 +586,38 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
     // Hidden until its shaders are compiled off the main path (see below).
     if (s) {
       s.group.visible = false;
-    } else { g.solids = null; g.floorAt = null; g.bare = null; g.cuts = null; g.camp = null; }
+    } else if (!field) { g.solids = null; g.floorAt = null; g.bare = null; g.cuts = null; g.camp = null; }
     return s;
   }, [g, battle, isMobile, time, tier.textureSize, tier.anisotropy, gl, atmo]);
+  // Start where the dossier puts the observer, pulled in to stay over the detailed ground; on a field, at the end of the line.
+  const start = useMemo(() => {
+    if (field) return field.start;
+    if (siege?.seat) return siege.seat;
+    const cam = battle.pov?.camera || { lon: battle.lon, lat: battle.lat, heightMeters: 3, headingDeg: 0, pitchDeg: 0 };
+    let x = (cam.lon - g.meta.lon) * 111320 * Math.cos(THREE.MathUtils.degToRad(g.meta.lat));
+    let z = -(cam.lat - g.meta.lat) * 110574;
+    const r = Math.hypot(x, z), lim = 6000;
+    if (r > lim) { x *= lim / r; z *= lim / r; }
+    return { x, z, eye: Math.max(1.7, cam.heightMeters || 2), yaw: -THREE.MathUtils.degToRad(cam.headingDeg || 0), pitch: THREE.MathUtils.degToRad(cam.pitchDeg || 0) };
+  }, [battle, g, field, siege]);
+  if (atmo.sky.box) atmo.sky.box.at = [start.x, start.z];
+  useEffect(() => { Object.assign(AIR.haze, { x: g.height(start.x, start.z), y: 1 / atmo.foot, z: atmo.low, w: 1 }); AIR.shafts = atmo.overcast || atmo.night ? 0 : 0.55; AIR.exposure = atmo.night ? 0.62 : atmo.rain ? 1.5 : atmo.overcast ? 1.42 : atmo.snow ? 0.9 : 1 - 0.14 * Math.min(1, atmo.bare || 0); }, [g, start, atmo]);
+  const origin = useMemo(() => [start.x, start.z], [start]);
+
+  useEffect(() => { const id = requestAnimationFrame(() => requestAnimationFrame(() => onReady())); return () => cancelAnimationFrame(id); }, [onReady]);
+  const siteY = Math.max(g.height(0, 0), 0);
   useMemo(() => {
     if (siege) { built.mats.u.uTown.value = siege.town.mask; built.mats.u.uTownBox.value.copy(siege.town.box); }
     setCuts(built.mats, siege && g.cuts);
     try { if (localStorage.getItem('tow.debug')) window.__towSolids = g; } catch { /* storage blocked */ }
+    const trod = field?.trod || siege?.trod; built.mats.u.uTrodT.value = trod?.tex || null; if (trod) built.mats.u.uTrodBox.value.copy(trod.box); else built.mats.u.uTrodBox.value.set(0, 0, 0, 0);
     built.mats.u.uCamp.value.set(...((siege && g.camp) || [0, 0, 0, 0]));
-  }, [built, siege, g]);
+  }, [built, siege, field, g]);
   useEffect(() => () => siege?.dispose(), [siege]);
   // Object range: instances of houses, tents, walls and soldiers beyond it are not drawn.
   const objRange = useMemo(() => ({ value: 2500 }), []);
   objRange.value = 2500 * tier.objectRange;
-  useFrame(() => siege?.update?.(view, objRange.value, time.value));
+  useFrame(() => { siege?.update?.(view, objRange.value, time.value); field?.update(view, objRange.value, time.value); });
   useEffect(() => {
     if (!siege) return;
     siege.group.traverse((o) => {
@@ -712,9 +684,25 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
     });
     return () => { alive = false; };
   }, [siege, gl, camera, scene, objRange]);
+  // The armies of a field: their models are fetched, built and compiled before they are shown.
+  useEffect(() => {
+    if (!field) return undefined;
+    let alive = true; field.group.visible = false;
+    loadFiguresFor(battle.year).then(async () => {
+      if (!alive) return;
+      markGroundPending('army');
+      if (!await field.addArmy() || !alive) return;
+      field.group.visible = true; field.update(view, objRange.value, time.value);
+      const q = gl.compileAsync ? gl.compileAsync(field.group, camera, scene) : null;
+      field.group.visible = false; await q;
+      if (alive) requestAnimationFrame(() => { if (alive) { field.group.visible = true; markGroundPending('showing'); } });
+    }).catch((e) => console.warn('field army', e));
+    try { if (localStorage.getItem('tow.debug')) window.__towField = field; } catch { /* storage blocked */ }
+    return () => { alive = false; };
+  }, [field, gl, camera, scene, objRange]); // eslint-disable-line react-hooks/exhaustive-deps
   if (import.meta.env.DEV) window.__siege = siege;
   const exclude = useMemo(() => {
-    if (!siege) return null;
+    if (!siege) return field ? field.exclude : null;
     const P = siege.poly, n = P.length;
     const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]);
     const bb = [Math.min(...xs) - 60, Math.max(...xs) + 60, Math.min(...zs) - 60, Math.max(...zs) + 60];
@@ -729,19 +717,19 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
       }
       return c;
     };
-  }, [siege]);
+  }, [siege, field]);
   return (
     <>
-      <SkyDome atmo={atmo} time={time} />
+      <Sky atmo={atmo} time={time} />
       {/* Skylight, and light thrown back by the sunlit ground: about a fifth of the sun's on a wall in shade. */}
-      <hemisphereLight args={[atmo.haze, atmo.snow ? '#b9c0c8' : '#7d7458', atmo.overcast ? 1.5 : 1.35]} />
       <Sun atmo={atmo} tier={tier} isMobile={isMobile} />
       {built.inner.map((q) => <mesh key={q.uuid} geometry={q} material={built.mats.coarse} raycast={noRaycast} receiveShadow />)}
       {built.outer.map((q) => <mesh key={q.uuid} geometry={q} material={built.mats.coarse} raycast={noRaycast} />)}
       <NearPatch g={g} mats={built.mats} isMobile={isMobile} tier={tier} />
-      {built.hasSea && <mesh geometry={built.sea} material={built.mats.sea} raycast={noRaycast} />}
+      {built.hasSea && <mesh ref={seaRef} geometry={built.sea} material={built.mats.sea} raycast={noRaycast} frustumCulled={false} receiveShadow />}
       <Forest g={g} origin={origin} isMobile={isMobile} time={time} atmo={atmo} tier={tier} exclude={exclude} extra={siege?.town.trees} view={view} />
       {siege && <primitive object={siege.group} />}
+      {field && <primitive object={field.group} />}
       {tier.grassRange > 0 && <Meadow g={g} mats={built.mats} isMobile={isMobile} time={time} atmo={atmo} tier={tier} view={view} />}
       <SiteStar y={siteY} name={battle.name} time={time} />
       <FirstPerson g={g} start={start} />

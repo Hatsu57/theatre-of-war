@@ -22,7 +22,7 @@ import { recordedWeather, fieldOf } from '../../utils/weather.js';
 import { R, bx, bz, makeHeightFn, paintBoard, scatterIn, areaOf, boardClimate, inArea, fleetRiver, waterMap, WATER, landWorks } from './board.js';
 import { setTerrainBoard } from '../Terrain.jsx';
 import { NOT_TOWN } from './boardTown.js';
-import { boardWaterMaterial } from './water.js';
+import { boardWaterMaterial, navalSeaMaterial } from './water.js';
 import { bridgesOf, bridgeGeometry, deckAt } from './bridges.js';
 import { CraftSet, PLANES, planeFor, boatFor, dropPhase, transportFor } from './craft.js';
 import { beginDrop, flyOver, falling, spill } from './lift.js';
@@ -267,7 +267,6 @@ function BoardGround({ replay, battle, heightFn, isMobile }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
   }, [heightFn]);
   const frozen = iceOn(replay, battle); // no ice where fleets sailed
-  const waterMat = useRef();
   // Ground material with the photo-scanned aerial detail (texture quality picks the scan size).
   const gfx = useStore((s) => s.gfx);
   const texSize = gfxNumbers(gfx).textureSize;
@@ -292,6 +291,8 @@ function BoardGround({ replay, battle, heightFn, isMobile }) {
     return { m, map, dispose() { m.dispose(); map.dispose(); } };
   }, [naval, replay, battle, heightFn, isMobile, frozen]);
   useEffect(() => () => inland?.dispose(), [inland]);
+  const seaMat = useMemo(() => (naval ? navalSeaMaterial(battle) : null), [naval, battle]);
+  useEffect(() => () => seaMat?.dispose(), [seaMat]);
   useFrame(({ clock }) => {
     if (inland) {
       const u = inland.m.userData.u, wq = qn.water, rq = qn.reflections;
@@ -299,25 +300,15 @@ function BoardGround({ replay, battle, heightFn, isMobile }) {
       u.uWAmp.value = [0.12, 0.2, 0.26, 0.3][Math.max(0, wq)]; u.uWGloss.value = [0.55, 0.8, 1, 1, 1][rq + 1];
       inland.m.roughness = [0.5, 0.34, 0.26, 0.2, 0.17][rq + 1];
     }
-    const m = waterMat.current;
-    if (!m) return;
-    m.opacity = 0.78 + Math.sin(clock.elapsedTime * 1.3) * 0.03;
-    // Water quality: ripples (drifting with the wind on Medium and above); reflections: gloss.
-    const wq = qn.water, rq = qn.reflections;
-    const wantMap = wq >= 0 ? ripples : null;
-    if (m.normalMap !== wantMap) { m.normalMap = wantMap; m.needsUpdate = true; }
-    if (wantMap && wq >= 1) ripples.offset.set(clock.elapsedTime * 0.006, clock.elapsedTime * 0.0035);
-    const ns = [0.2, 0.32, 0.45, 0.55][Math.max(0, wq)];
-    m.normalScale.set(ns, ns);
-    m.roughness = 0.1 + [0.55, 0.36, 0.26, 0.2, 0.17][rq + 1];
-    m.metalness = 0;
+    if (!seaMat) return;
+    const wq = qn.water, u = seaMat.userData.u; if (wq >= 1) u.uWT.value = clock.elapsedTime; u.uWQ.value = wq;
+    seaMat.roughness = 0.1 + [0.5, 0.3, 0.2, 0.15, 0.13][qn.reflections + 1];
   });
   return (
     <group>
       <mesh geometry={geo} material={groundMat} receiveShadow raycast={noRaycast} />
-      {naval ? <mesh rotation-x={-Math.PI / 2} position-y={-0.002 * R} raycast={noRaycast} receiveShadow>
+      {naval ? <mesh rotation-x={-Math.PI / 2} position-y={-0.002 * R} material={seaMat} raycast={noRaycast} receiveShadow>
         <planeGeometry args={[R * 2, R * 2]} />
-        <meshStandardMaterial ref={waterMat} color="#17435c" roughness={0.25} metalness={0} transparent opacity={0.75} />
       </mesh> : inland && <mesh rotation-x={-Math.PI / 2} position-y={WATER * R} material={inland.m} raycast={noRaycast} receiveShadow>
         <planeGeometry args={[R * 2, R * 2]} />
       </mesh>}
@@ -389,7 +380,7 @@ function Scenery({ replay, battle, heightFn, isMobile }) {
 
   return (
     <group>
-      <BoardSky battle={battle} />
+      <BoardSky battle={battle} isMobile={isMobile} />
       <BoardTrees replay={replay} battle={battle} heightFn={heightFn} isMobile={isMobile} blocked={treeBlocked} />
       <BoardHouses battle={battle} replay={replay} isMobile={isMobile} blocked={houseBlocked} />
       <BoardGrass replay={replay} battle={battle} heightFn={heightFn} isMobile={isMobile} />
