@@ -1,0 +1,16 @@
+THEATRE OF WAR - offline copy (no internet needed)
+
+1. Unzip this folder somewhere on your computer (right-click the zip > Extract All).
+   It must be unzipped: the website cannot run from inside the zip.
+2. Open the folder and double-click  index.html
+   It opens in your browser (Chrome, Edge or Firefox) and works without internet.
+3. For the commentator's recorded voice, unzip  TheatreOfWar-voices.zip  too, in the same place:
+   the folders  TheatreOfWar-offline  and  TheatreOfWar-voices  must be next to each other.
+   (Or put the TheatreOfWar-voices folder inside this one.) Without it, your browser's own voice reads.
+
+If you see "3D is turned off in this browser":
+   close EVERY browser window, open the browser again, then press "Start on Low graphics".
+If the ground view of a battle crashes, open Graphics settings (gear icon or menu)
+   and lower "Texture quality" or choose a lower preset, then press "Apply settings".
+
+Keep all files together: index.html loads the maps, music and textures from the "data" folder next to it.

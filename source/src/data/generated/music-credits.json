@@ -1,0 +1,569 @@
+[
+ {
+  "key": "ace-legion",
+  "title": "Bronze horns, frame drums and lyre (an imagined Roman march; hardly any Roman music survives)",
+  "artist": "Composed by ACE-Step 1.5, an open-source music model",
+  "licence": "Original; made for this website (ACE-Step: MIT licence)",
+  "source": "github.com/ace-step/ACE-Step-1.5",
+  "url": "https://github.com/ace-step/ACE-Step-1.5",
+  "tags": [
+   "roman"
+  ],
+  "duration": 87.0
+ },
+ {
+  "key": "ace-crusade",
+  "title": "Vielle, hurdy-gurdy, oud and frame drum (in the style of the age of the Crusades)",
+  "artist": "Composed by ACE-Step 1.5, an open-source music model",
+  "licence": "Original; made for this website (ACE-Step: MIT licence)",
+  "source": "github.com/ace-step/ACE-Step-1.5",
+  "url": "https://github.com/ace-step/ACE-Step-1.5",
+  "tags": [
+   "crusade"
+  ],
+  "duration": 85.3
+ },
+ {
+  "key": "ace-pike",
+  "title": "Field drums, sackbuts and viols (in the style of the Thirty Years' War)",
+  "artist": "Composed by ACE-Step 1.5, an open-source music model",
+  "licence": "Original; made for this website (ACE-Step: MIT licence)",
+  "source": "github.com/ace-step/ACE-Step-1.5",
+  "url": "https://github.com/ace-step/ACE-Step-1.5",
+  "tags": [
+   "gunpowder",
+   "absolutism"
+  ],
+  "duration": 84.8
+ },
+ {
+  "key": "ace-highland",
+  "title": "Slow air for fiddle, flute and low pipes (in the style of the Scottish Highlands)",
+  "artist": "Composed by ACE-Step 1.5, an open-source music model",
+  "licence": "Original; made for this website (ACE-Step: MIT licence)",
+  "source": "github.com/ace-step/ACE-Step-1.5",
+  "url": "https://github.com/ace-step/ACE-Step-1.5",
+  "tags": [
+   "celtic"
+  ],
+  "duration": 86.0
+ },
+ {
+  "key": "ace-trenches",
+  "title": "Elegy for muted brass, cello and strings (for the First World War)",
+  "artist": "Composed by ACE-Step 1.5, an open-source music model",
+  "licence": "Original; made for this website (ACE-Step: MIT licence)",
+  "source": "github.com/ace-step/ACE-Step-1.5",
+  "url": "https://github.com/ace-step/ACE-Step-1.5",
+  "tags": [
+   "ww1"
+  ],
+  "duration": 86.1
+ },
+ {
+  "key": "ace-ww2",
+  "title": "Low strings, timpani and heavy brass (for the Second World War)",
+  "artist": "Composed by ACE-Step 1.5, an open-source music model",
+  "licence": "Original; made for this website (ACE-Step: MIT licence)",
+  "source": "github.com/ace-step/ACE-Step-1.5",
+  "url": "https://github.com/ace-step/ACE-Step-1.5",
+  "tags": [
+   "ww2"
+  ],
+  "duration": 88.2
+ },
+ {
+  "key": "seikilos",
+  "title": "Epitaph of Seikilos (Greek song, 1st century AD)",
+  "artist": "Marcus Harvey, User:Byz",
+  "licence": "CC BY-SA 2.5",
+  "source": "File:Ο Επιτάφιος του Σεῖκιλου - Epitaph of Seikilos.ogg",
+  "url": "https://commons.wikimedia.org/wiki/File%3A%CE%9F_%CE%95%CF%80%CE%B9%CF%84%CE%AC%CF%86%CE%B9%CE%BF%CF%82_%CF%84%CE%BF%CF%85_%CE%A3%CE%B5%E1%BF%96%CE%BA%CE%B9%CE%BB%CE%BF%CF%85_-_Epitaph_of_Seikilos.ogg",
+  "tags": [
+   "roman",
+   "greek"
+  ],
+  "duration": 49.6
+ },
+ {
+  "key": "byzantine-soma",
+  "title": "Sōma Christou (Greek Byzantine chant)",
+  "artist": "Edward Yong",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/licenses/publicdomain/",
+  "source": "archive.org/details/EdwardYongPaschalChants",
+  "url": "https://archive.org/details/EdwardYongPaschalChants",
+  "tags": [
+   "byzantine",
+   "orthodox",
+   "early-medieval"
+  ],
+  "duration": 101.0
+ },
+ {
+  "key": "galician-chant",
+  "title": "Plotiyu usnuv (Slavonic Galician chant)",
+  "artist": "Edward Yong",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/licenses/publicdomain/",
+  "source": "archive.org/details/EdwardYongPaschalChants",
+  "url": "https://archive.org/details/EdwardYongPaschalChants",
+  "tags": [
+   "orthodox",
+   "russia"
+  ],
+  "duration": 67.9
+ },
+ {
+  "key": "handel-fireworks",
+  "title": "Handel, Music for the Royal Fireworks: Overture (1749)",
+  "artist": "Paul Ayres",
+  "licence": "CC0 1.0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "archive.org/details/HandelMusicForTheRoyalFireworks2011",
+  "url": "https://archive.org/details/HandelMusicForTheRoyalFireworks2011",
+  "tags": [
+   "absolutism",
+   "britain"
+  ],
+  "duration": 136.0
+ },
+ {
+  "key": "handel-rejoicing",
+  "title": "Handel, Music for the Royal Fireworks: La Réjouissance (1749)",
+  "artist": "Paul Ayres",
+  "licence": "CC0 1.0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "archive.org/details/HandelMusicForTheRoyalFireworks2011",
+  "url": "https://archive.org/details/HandelMusicForTheRoyalFireworks2011",
+  "tags": [
+   "absolutism",
+   "britain"
+  ],
+  "duration": 98.7
+ },
+ {
+  "key": "handel-menuet",
+  "title": "Handel, Music for the Royal Fireworks: Menuet (1749)",
+  "artist": "Paul Ayres",
+  "licence": "CC0 1.0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "archive.org/details/HandelMusicForTheRoyalFireworks2011",
+  "url": "https://archive.org/details/HandelMusicForTheRoyalFireworks2011",
+  "tags": [
+   "absolutism",
+   "britain"
+  ],
+  "duration": 115.9
+ },
+ {
+  "key": "mozart-figaro",
+  "title": "Mozart, The Marriage of Figaro: Overture (Vienna, 1786)",
+  "artist": "Musopen",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/musopen-dvd",
+  "url": "https://archive.org/details/musopen-dvd",
+  "tags": [
+   "absolutism",
+   "austria"
+  ],
+  "duration": 241.0
+ },
+ {
+  "key": "mozart-flute",
+  "title": "Mozart, The Magic Flute: Overture (Vienna, 1791)",
+  "artist": "Musopen",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/musopen-dvd",
+  "url": "https://archive.org/details/musopen-dvd",
+  "tags": [
+   "absolutism",
+   "austria"
+  ],
+  "duration": 240.0
+ },
+ {
+  "key": "eroica",
+  "title": "Beethoven, Symphony No. 3 \"Eroica\": I (1804, first dedicated to Bonaparte)",
+  "artist": "Musopen",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/musopen-dvd",
+  "url": "https://archive.org/details/musopen-dvd",
+  "tags": [
+   "napoleonic",
+   "france",
+   "austria",
+   "germany"
+  ],
+  "duration": 240.0
+ },
+ {
+  "key": "eroica-funebre",
+  "title": "Beethoven, \"Eroica\": Marcia funebre (1804)",
+  "artist": "Musopen",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/musopen-dvd",
+  "url": "https://archive.org/details/musopen-dvd",
+  "tags": [
+   "napoleonic",
+   "lament"
+  ],
+  "duration": 240.0
+ },
+ {
+  "key": "egmont",
+  "title": "Beethoven, Egmont Overture (1810)",
+  "artist": "Musopen",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/musopen-dvd",
+  "url": "https://archive.org/details/musopen-dvd",
+  "tags": [
+   "napoleonic",
+   "low-countries",
+   "germany"
+  ],
+  "duration": 240.0
+ },
+ {
+  "key": "coriolan",
+  "title": "Beethoven, Coriolan Overture (Vienna, 1807)",
+  "artist": "Musopen",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/musopen-dvd",
+  "url": "https://archive.org/details/musopen-dvd",
+  "tags": [
+   "napoleonic",
+   "austria"
+  ],
+  "duration": 240.0
+ },
+ {
+  "key": "borodin-steppes",
+  "title": "Borodin, In the Steppes of Central Asia (1880)",
+  "artist": "Musopen",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/musopen-dvd",
+  "url": "https://archive.org/details/musopen-dvd",
+  "tags": [
+   "russia",
+   "steppe",
+   "nationalism"
+  ],
+  "duration": 240.0
+ },
+ {
+  "key": "rimsky-easter",
+  "title": "Rimsky-Korsakov, Russian Easter Festival Overture (1888)",
+  "artist": "Musopen",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/musopen-dvd",
+  "url": "https://archive.org/details/musopen-dvd",
+  "tags": [
+   "russia",
+   "orthodox",
+   "nationalism"
+  ],
+  "duration": 240.0
+ },
+ {
+  "key": "vltava",
+  "title": "Smetana, Má vlast: Vltava (Bohemia, 1874)",
+  "artist": "Musopen",
+  "licence": "Public domain",
+  "licenceUrl": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/musopen-dvd",
+  "url": "https://archive.org/details/musopen-dvd",
+  "tags": [
+   "czech",
+   "nationalism"
+  ],
+  "duration": 240.0
+ },
+ {
+  "key": "chopin-heroic",
+  "title": "Chopin, Polonaise in A-flat \"Heroic\", Op. 53 (1842)",
+  "artist": "Musopen",
+  "licence": "CC0 1.0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "archive.org/details/musopen-chopin",
+  "url": "https://archive.org/details/musopen-chopin",
+  "tags": [
+   "poland",
+   "nationalism"
+  ],
+  "duration": 240.0
+ },
+ {
+  "key": "marseillaise",
+  "title": "La Marseillaise (recorded 1914)",
+  "artist": "King's Military Band (Library of Congress National Jukebox transfer, 1914)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-650330-la-marseillaise",
+  "url": "https://archive.org/details/loc-jukebox-650330-la-marseillaise",
+  "tags": [
+   "france",
+   "napoleonic",
+   "nationalism",
+   "ww1"
+  ],
+  "duration": 166.7
+ },
+ {
+  "key": "overture-1812",
+  "title": "Tchaikovsky, 1812 Overture (abridged, recorded 1909)",
+  "artist": "Arthur Pryor's Band (Library of Congress National Jukebox transfer, 1909)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-422360-1812-overture",
+  "url": "https://archive.org/details/loc-jukebox-422360-1812-overture",
+  "tags": [
+   "russia",
+   "napoleonic"
+  ],
+  "duration": 229.8
+ },
+ {
+  "key": "hohenfriedberger",
+  "title": "Hohenfriedberger Marsch (Prussia, 1745; recorded 1923)",
+  "artist": "Victor Military Band (Library of Congress National Jukebox transfer, 1923)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-66875-hohenfriedberger-marsch",
+  "url": "https://archive.org/details/loc-jukebox-66875-hohenfriedberger-marsch",
+  "tags": [
+   "prussia",
+   "absolutism",
+   "germany"
+  ],
+  "duration": 181.8
+ },
+ {
+  "key": "rule-britannia",
+  "title": "Arne, Rule, Britannia! (1740; recorded 1910)",
+  "artist": "Prince's Military Band (Library of Congress National Jukebox transfer, 1910)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-645323-rule-britannia",
+  "url": "https://archive.org/details/loc-jukebox-645323-rule-britannia",
+  "tags": [
+   "britain",
+   "absolutism",
+   "napoleonic",
+   "nationalism"
+  ],
+  "duration": 161.6
+ },
+ {
+  "key": "radetzky",
+  "title": "Johann Strauss I, Radetzky March (1848; recorded 1907)",
+  "artist": "Arthur Pryor's Band (Library of Congress National Jukebox transfer, 1907)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-125486-radetzky-march",
+  "url": "https://archive.org/details/loc-jukebox-125486-radetzky-march",
+  "tags": [
+   "austria",
+   "nationalism"
+  ],
+  "duration": 120.3
+ },
+ {
+  "key": "rakoczi",
+  "title": "Rákóczi March (recorded 1916)",
+  "artist": "Conway's Band (Library of Congress National Jukebox transfer, 1916)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-18743-r-k-czy-indul",
+  "url": "https://archive.org/details/loc-jukebox-18743-r-k-czy-indul",
+  "tags": [
+   "hungary",
+   "nationalism"
+  ],
+  "duration": 160.9
+ },
+ {
+  "key": "boje-tsarya",
+  "title": "L'vov, Bozhe, Tsarya khrani (Russian imperial anthem, 1833; recorded 1914)",
+  "artist": "Columbia Military Band (Library of Congress National Jukebox transfer, 1914)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-713141-boje-tsaria-khrani",
+  "url": "https://archive.org/details/loc-jukebox-713141-boje-tsaria-khrani",
+  "tags": [
+   "russia",
+   "nationalism",
+   "ww1"
+  ],
+  "duration": 174.2
+ },
+ {
+  "key": "wacht-am-rhein",
+  "title": "Die Wacht am Rhein (1854; recorded 1914)",
+  "artist": "Victor orchestra and chorus (Library of Congress National Jukebox transfer, 1914)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-11508-die-wacht-am-rhein",
+  "url": "https://archive.org/details/loc-jukebox-11508-die-wacht-am-rhein",
+  "tags": [
+   "germany",
+   "prussia",
+   "nationalism",
+   "ww1"
+  ],
+  "duration": 191.0
+ },
+ {
+  "key": "garibaldi",
+  "title": "Olivieri, Inno di Garibaldi (1858; recorded 1919)",
+  "artist": "Victor Military Band (Library of Congress National Jukebox transfer, 1919)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-32428-inno-di-garibaldi",
+  "url": "https://archive.org/details/loc-jukebox-32428-inno-di-garibaldi",
+  "tags": [
+   "italy",
+   "nationalism"
+  ],
+  "duration": 187.0
+ },
+ {
+  "key": "turkish-medley",
+  "title": "Medley of Turkish melodies (cimbalom, recorded 1916)",
+  "artist": "Joseph Moskowitz (Library of Congress National Jukebox transfer, 1916)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-17072-medley-of-turkish-melodies",
+  "url": "https://archive.org/details/loc-jukebox-17072-medley-of-turkish-melodies",
+  "tags": [
+   "ottoman"
+  ],
+  "duration": 178.1
+ },
+ {
+  "key": "tipperary",
+  "title": "It's a Long, Long Way to Tipperary (recorded 1914)",
+  "artist": "Billy Murray and chorus (Library of Congress National Jukebox transfer, 1914)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-11094-it-s-a-long-long-way-to-tipperary",
+  "url": "https://archive.org/details/loc-jukebox-11094-it-s-a-long-long-way-to-tipperary",
+  "tags": [
+   "ww1",
+   "britain"
+  ],
+  "duration": 183.0
+ },
+ {
+  "key": "over-there",
+  "title": "Cohan, Over There (recorded 1917)",
+  "artist": "Nora Bayes (Library of Congress National Jukebox transfer, 1917)",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source": "archive.org/details/loc-jukebox-24786-over-there",
+  "url": "https://archive.org/details/loc-jukebox-24786-over-there",
+  "tags": [
+   "ww1",
+   "usa"
+  ],
+  "duration": 174.0
+ },
+ {
+  "key": "lyria-byzantine",
+  "title": "Kyrie eleison: Byzantine chant with ison drone (composed in the style of medieval Constantinople)",
+  "artist": "Generated with Google Lyria (vidIQ plugin)",
+  "licence": "Original, royalty-free; generated for this website",
+  "source": "vidIQ AI music (Lyria)",
+  "url": "",
+  "tags": [
+   "byzantine",
+   "early-medieval",
+   "high-medieval",
+   "orthodox"
+  ],
+  "duration": 149.4
+ },
+ {
+  "key": "lyria-maqam",
+  "title": "Courtly taqsim and samai in maqam hijaz (in the style of Abbasid and Andalusian court music)",
+  "artist": "Generated with Google Lyria (vidIQ plugin)",
+  "licence": "Original, royalty-free; generated for this website",
+  "source": "vidIQ AI music (Lyria)",
+  "url": "",
+  "tags": [
+   "islamic",
+   "early-medieval",
+   "high-medieval"
+  ],
+  "duration": 144.5
+ },
+ {
+  "key": "lyria-norse",
+  "title": "Lyre, tagelharpa and horn (in the style of the Viking age)",
+  "artist": "Generated with Google Lyria (vidIQ plugin)",
+  "licence": "Original, royalty-free; generated for this website",
+  "source": "vidIQ AI music (Lyria)",
+  "url": "",
+  "tags": [
+   "norse",
+   "early-medieval"
+  ],
+  "duration": 147.8
+ },
+ {
+  "key": "lyria-steppe",
+  "title": "Horsehead fiddle and throat-singing drone (in the style of the Mongol steppe)",
+  "artist": "Generated with Google Lyria (vidIQ plugin)",
+  "licence": "Original, royalty-free; generated for this website",
+  "source": "vidIQ AI music (Lyria)",
+  "url": "",
+  "tags": [
+   "steppe"
+  ],
+  "duration": 146.5
+ },
+ {
+  "key": "lyria-estampie",
+  "title": "Estampie for shawm, hurdy-gurdy and tabor (in the style of 13th–14th-century dance)",
+  "artist": "Generated with Google Lyria (vidIQ plugin)",
+  "licence": "Original, royalty-free; generated for this website",
+  "source": "vidIQ AI music (Lyria)",
+  "url": "",
+  "tags": [
+   "high-medieval",
+   "late-medieval",
+   "france",
+   "britain",
+   "germany",
+   "italy",
+   "spain"
+  ],
+  "duration": 144.1
+ },
+ {
+  "key": "lyria-renaissance",
+  "title": "Pavane and galliard for viols, sackbuts and cornetts (in the style of c. 1550–1620)",
+  "artist": "Generated with Google Lyria (vidIQ plugin)",
+  "licence": "Original, royalty-free; generated for this website",
+  "source": "vidIQ AI music (Lyria)",
+  "url": "",
+  "tags": [
+   "gunpowder",
+   "spain",
+   "italy",
+   "france",
+   "germany",
+   "britain",
+   "low-countries"
+  ],
+  "duration": 149.1
+ }
+]

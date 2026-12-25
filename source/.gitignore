@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-single
+.cache
+public/data
+release/*
+!release/theatre-of-war.html
+scripts/voice/work
+check-battles.txt
+__pycache__

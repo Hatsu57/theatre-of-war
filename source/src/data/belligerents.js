@@ -1,0 +1,23 @@
+// Belligerent filter groups. Each pattern is matched against the belligerent names in the battle data.
+export const BELLIGERENT_GROUPS = [
+  { id: 'rome', name: 'Rome & Byzantium', pattern: /roman|byzantin/i },
+  { id: 'france', name: 'France & the Franks', pattern: /fran(ce|k)|french/i },
+  { id: 'britain', name: 'England & Britain', pattern: /england|british|britain|united kingdom|wessex|anglo/i },
+  { id: 'scotland', name: 'Scotland & Ireland', pattern: /scot|jacobite|ireland|irish|munster/i },
+  { id: 'germany', name: 'Germany, Prussia & the Empire', pattern: /german|prussia|holy roman|saxony|bavaria|east francia|catholic league|confederation of the rhine|teutonic|livonian/i },
+  { id: 'austria', name: 'Austria & the Habsburgs', pattern: /austria|habsburg/i },
+  { id: 'spain', name: 'Spain, Castile & Aragon', pattern: /spain|castile|aragon|navarre|asturias|nationalist/i },
+  { id: 'portugal', name: 'Portugal', pattern: /portug/i },
+  { id: 'italy', name: 'Italy, Venice & the Papacy', pattern: /ital|venice|venetian|papal|lombard|sardinia|genoa|genoese|milan/i },
+  { id: 'russia', name: 'Russia & the Soviet Union', pattern: /russia|soviet|novgorod|rus’|vladimir/i },
+  { id: 'poland', name: 'Poland & Lithuania', pattern: /poland|polish|lithuania|silesia/i },
+  { id: 'scandinavia', name: 'Scandinavia & Finland', pattern: /swed|norw|danish|danes|denmark|norse|finland/i },
+  { id: 'ottoman', name: 'Ottomans & Turks', pattern: /ottoman|seljuk|turk/i },
+  { id: 'hungary', name: 'Hungary & the Magyars', pattern: /hungar|magyar/i },
+  { id: 'balkans', name: 'Balkan states', pattern: /serbia|bulgar|romania|greece|greek|wallachia|bosnia|croatia|montenegro|moravian serbia/i },
+  { id: 'netherlands', name: 'Low Countries', pattern: /dutch|netherlands|flanders|flemish|belgi/i },
+  { id: 'usa', name: 'United States', pattern: /united states/i },
+  { id: 'islam', name: 'Caliphates & Moors', pattern: /umayyad|almohad|caliphate|al-andalus|emirate/i },
+  { id: 'steppe', name: 'Goths, Huns & steppe peoples', pattern: /goth|hun|mongol|alan|alamanni|heruli|avar|basque|cuman|vascones|tatar/i },
+  { id: 'commonwealth', name: 'Commonwealth (Australia, NZ, Canada, India)', pattern: /australia|new zealand|canada|india|commonwealth/i },
+];

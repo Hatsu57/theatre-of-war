@@ -1,0 +1,276 @@
+// Tactical replays, part 8: 1921–1944. Same format as src/data/replays.js.
+const u = (id, side, label, kind, x, y) => ({ id, side, label, kind, at: [x, y] });
+
+export default {
+  'sakarya-1921': {
+    scaleKm: 110,
+    features: [
+      { type: 'river', points: [[-0.5, 1], [-0.3, 0.4], [-0.45, -0.1], [-0.1, -0.5], [0.3, -0.45], [0.2, 0.1], [0.05, 0.6], [0.2, 1]], label: 'Sakarya' },
+      { type: 'hill', at: [0.25, -0.2], r: 0.08, label: 'Mangal Dağı' },
+      { type: 'hill', at: [0.15, -0.65], r: 0.08, label: 'Çal Dağı' },
+      { type: 'town', at: [0.95, 0.3], label: 'To Ankara' },
+      { type: 'town', at: [-0.9, 0.4], label: 'From Eskişehir' },
+    ],
+    units: [
+      u('tN', 'A', 'Turkish line (north)', 'inf', 0.4, 0.3),
+      u('tS', 'A', 'Turkish line (south)', 'inf', 0.4, -0.35),
+      u('tcav', 'A', 'Turkish cavalry', 'cav', 0.6, -0.8),
+      u('gN', 'B', 'Greek corps (north)', 'inf', -0.5, 0.2),
+      u('gS', 'B', 'Greek corps (south, flanking)', 'inf', -0.5, -0.6),
+    ],
+    phases: [
+      { title: 'The march on Ankara', time: 'August 1921', caption: 'The Greek army, about 120,000 strong, crosses the waterless steppe and the Sakarya river to attack the Turkish nationalist army on the heights before Ankara.', move: { gN: [0.1, 0.15], gS: [0.0, -0.6] }, arrows: [[-0.5, 0.2, 0.1, 0.15, 'B'], [-0.5, -0.6, 0.0, -0.6, 'B']] },
+      { title: '“A plane of defence”', time: '23 August–early September', caption: 'Mustafa Kemal orders: “There is no line of defence, there is a plane of defence, and that plane is the whole country.” Units that are pushed back re-form and fight again on the next ridge. Çal Dağı falls, but the Turks keep giving ground only slowly.', move: { gN: [0.3, 0.15], gS: [0.25, -0.5], tN: [0.55, 0.3], tS: [0.6, -0.35] }, arrows: [[0.1, 0.15, 0.3, 0.15, 'B'], [0.0, -0.6, 0.25, -0.5, 'B']] },
+      { title: 'Exhaustion', time: 'Early September', caption: 'Twenty-two days of fighting exhaust the Greek army, whose supply lines stretch back hundreds of kilometres. Turkish cavalry raids its rear.', move: { tcav: [-0.3, -0.8] }, arrows: [[0.6, -0.8, -0.3, -0.8, 'A']] },
+      { title: 'The withdrawal', time: '10–13 September', caption: 'The Turks counterattack and the Greeks withdraw back across the Sakarya. Kemal is made field marshal and given the title Gazi. A year later the Great Offensive drives the Greek army out of Anatolia.', move: { gN: [-0.6, 0.3], gS: [-0.65, -0.3], tN: [0.0, 0.3], tS: [0.05, -0.35] }, arrows: [[0.55, 0.3, 0.0, 0.3, 'A'], [0.3, 0.15, -0.6, 0.3, 'B']], broken: ['gN', 'gS'] },
+    ],
+  },
+
+  'ebro-1938': {
+    scaleKm: 50,
+    features: [
+      { type: 'river', points: [[-1, 0.85], [-0.3, 0.7], [0.1, 0.4], [0.2, 0.0], [0.05, -0.45], [0.3, -0.8], [0.6, -1]], label: 'Ebro' },
+      { type: 'town', at: [-0.45, -0.2], label: 'Gandesa' },
+      { type: 'hill', at: [-0.2, -0.45], r: 0.12, label: 'Sierra de Pàndols' },
+      { type: 'hill', at: [0.0, -0.05], r: 0.1, label: 'Sierra de Cavalls' },
+      { type: 'town', at: [0.1, 0.55], label: 'Flix' },
+    ],
+    units: [
+      u('rep', 'A', 'Army of the Ebro (Modesto)', 'inf', 0.5, 0.15),
+      u('lister', 'A', 'V Corps (Líster)', 'inf', 0.4, -0.35),
+      u('nat', 'B', 'Nationalist army (Dávila, Yagüe)', 'inf', -0.6, -0.15),
+      u('condor', 'B', 'Condor Legion & Italian aircraft', 'air', -0.8, 0.5),
+      u('nart', 'B', 'Nationalist artillery', 'art', -0.7, -0.55),
+    ],
+    phases: [
+      { title: 'The night crossing', time: 'Night, 24–25 July 1938', caption: 'In the Republic’s last great offensive, the Army of the Ebro crosses the river at many points in boats, then on footbridges and pontoons, taking the Nationalists completely by surprise.', move: { rep: [-0.1, 0.1], lister: [-0.05, -0.3] }, arrows: [[0.5, 0.15, -0.05, 0.1, 'A'], [0.4, -0.35, -0.05, -0.3, 'A']] },
+      { title: 'Stopped at Gandesa', time: 'Late July–August', caption: 'The Republicans advance up to about 40 km but are stopped before Gandesa. Upstream dams are opened to flood the river and sweep away the bridges, which bombers attack day after day.', move: { rep: [-0.3, -0.05], lister: [-0.25, -0.35], condor: [0.1, 0.25] }, arrows: [[-0.8, 0.5, 0.1, 0.3, 'B'], [-0.6, -0.15, -0.38, -0.12, 'B']] },
+      { title: 'Attrition in the sierras', time: 'August–October', caption: 'Franco chooses to fight it out here. Under relentless artillery and air bombardment, the Republicans hold the bare rocky sierras for months; the losses on both sides are huge.', move: { nart: [-0.45, -0.5] }, arrows: [[-0.45, -0.5, -0.22, -0.42, 'B'], [-0.6, -0.15, -0.3, -0.1, 'B']] },
+      { title: 'Back across the river', time: '16 November', caption: 'The last Republican troops withdraw across the Ebro. The Republic’s army is spent, and Catalonia falls within months.', move: { rep: [0.45, 0.2], lister: [0.45, -0.3], nat: [0.05, -0.1] }, arrows: [[-0.3, -0.05, 0.45, 0.2, 'A'], [-0.6, -0.15, 0.05, -0.1, 'B']], broken: ['rep', 'lister'] },
+    ],
+  },
+
+  'sedan-1940': {
+    scaleKm: 30,
+    features: [
+      { type: 'river', points: [[-1, 0.15], [-0.4, 0.05], [0.0, 0.1], [0.3, -0.05], [0.6, 0.15], [1, 0.05]], label: 'Meuse' },
+      { type: 'town', at: [0.0, 0.2], label: 'Sedan' },
+      { type: 'hill', at: [0.05, -0.35], r: 0.12, label: 'Marfée heights' },
+      { type: 'town', at: [0.0, -0.65], label: 'Bulson' },
+      { type: 'woods', at: [0.0, 0.75], r: 0.4, label: 'Ardennes' },
+    ],
+    units: [
+      u('p1', 'A', '1st Panzer Division & Grossdeutschland', 'armor', 0.0, 0.45),
+      u('p2', 'A', '2nd Panzer Division', 'armor', -0.5, 0.45),
+      u('p10', 'A', '10th Panzer Division', 'armor', 0.45, 0.45),
+      u('stuka', 'A', 'Luftwaffe (Stukas)', 'air', 0.3, 0.9),
+      u('f55', 'B', 'French 55th Infantry Division', 'inf', 0.0, -0.15),
+      u('f71', 'B', 'French 71st Division', 'inf', 0.5, -0.2),
+      u('fres', 'B', 'French counterattack force', 'armor', 0.0, -0.9),
+    ],
+    phases: [
+      { title: 'Through the Ardennes', time: '10–12 May 1940', caption: 'Three panzer divisions of Guderian’s corps squeeze through the wooded Ardennes, which the French thought unsuitable for large armoured forces, and reach the Meuse at Sedan.', move: {}, arrows: [[0.0, 0.8, 0.0, 0.45, 'A']] },
+      { title: 'The bombing', time: '13 May', caption: 'For hours the Luftwaffe pounds the French positions in the largest air attack yet seen. The bombs do limited physical damage but shatter the nerves of the second-line reservists of the 55th Division.', move: { stuka: [0.0, -0.1] }, arrows: [[0.3, 0.9, 0.0, -0.1, 'A']] },
+      { title: 'Rubber boats', time: '13 May, afternoon', caption: 'Assault engineers and infantry cross the Meuse in rubber boats and work their way up the Marfée heights, bunker by bunker. In the evening a false rumour of tanks causes panic at Bulson.', move: { p1: [0.05, -0.3], f55: [0.0, -0.6] }, arrows: [[0.0, 0.4, 0.05, -0.28, 'A']], broken: ['f55'] },
+      { title: 'Breakout', time: '14–15 May', caption: 'Bridges are built overnight and the panzers cross. French counterattacks come too slowly. On 15 May Guderian turns west and races for the Channel.', move: { p1: [-0.6, -0.6], p2: [-0.85, -0.3], p10: [0.3, -0.55], fres: [0.0, -0.75], f71: [0.7, -0.6] }, arrows: [[0.05, -0.3, -0.6, -0.6, 'A'], [-0.5, 0.4, -0.85, -0.3, 'A']], broken: ['f55', 'f71'] },
+    ],
+  },
+
+  'crete-1941': {
+    scaleKm: 80,
+    features: [
+      { type: 'water', poly: [[-1, 1], [1, 1], [1, 0.35], [0.4, 0.25], [0.0, 0.4], [-0.6, 0.3], [-1, 0.4]], label: 'Aegean' },
+      { type: 'water', poly: [[-1, -1], [1, -1], [1, -0.65], [0.0, -0.6], [-1, -0.7]], label: 'Libyan Sea' },
+      { type: 'town', at: [-0.65, 0.25], label: 'Maleme airfield' },
+      { type: 'hill', at: [-0.6, 0.15], r: 0.06, label: 'Hill 107' },
+      { type: 'town', at: [-0.25, 0.3], label: 'Chania' },
+      { type: 'town', at: [0.0, 0.32], label: 'Suda Bay' },
+      { type: 'town', at: [-0.05, -0.62], label: 'Sfakia' },
+      { type: 'town', at: [0.85, 0.3], label: 'To Rethymno & Heraklion' },
+    ],
+    units: [
+      u('nz', 'B', '5th NZ Brigade (Maleme)', 'inf', -0.6, 0.12),
+      u('cref', 'B', 'Creforce (Freyberg)', 'inf', -0.15, 0.2),
+      u('greek', 'B', 'Greek troops & Cretan civilians', 'inf', -0.35, -0.1),
+      u('para', 'A', 'Paratroops (Student)', 'air', -0.7, 0.9),
+      { ...u('gebirg', 'A', '5th Mountain Division (Ringel)', 'inf', -0.62, 0.2), from: 2 },
+    ],
+    phases: [
+      { title: 'Operation Mercury', time: '20 May 1941', caption: 'The first large airborne invasion in history. German paratroopers drop around Maleme, Chania, Rethymno and Heraklion and suffer terrible losses; many are killed in the air or as they land.', move: { para: [-0.65, 0.2] }, arrows: [[-0.7, 0.9, -0.65, 0.25, 'A']], broken: ['para'] },
+      { title: 'Hill 107', time: 'Night, 20–21 May', caption: 'Out of contact and believing his battalion overrun, the New Zealand commander on Hill 107 withdraws. By morning the Germans hold the hill overlooking Maleme airfield.', move: { nz: [-0.45, 0.15] }, arrows: [[-0.6, 0.12, -0.45, 0.15, 'B']] },
+      { title: 'Planes on a runway under fire', time: '21–26 May', caption: 'Transport aircraft land mountain troops at Maleme under artillery fire, many crash-landing. A night counterattack fails to retake the airfield. The Royal Navy destroys the seaborne convoys but loses ships to air attack.', move: { gebirg: [-0.55, 0.2], para: [-0.45, 0.2], cref: [-0.1, 0.2] }, arrows: [[-0.95, 0.6, -0.6, 0.22, 'A'], [-0.25, 0.25, -0.45, 0.2, 'B']] },
+      { title: 'Over the mountains to Sfakia', time: '27 May–1 June', caption: 'Freyberg orders a retreat over the White Mountains to the south coast, where the Royal Navy takes off as many men as it can over four nights; thousands are left behind and captured. The losses to its paratroops convince Hitler not to attempt another large airborne operation.', move: { cref: [-0.05, -0.55], nz: [-0.1, -0.5], greek: [-0.25, -0.4], gebirg: [0.0, 0.1], para: [-0.2, 0.25] }, arrows: [[-0.1, 0.2, -0.05, -0.55, 'B'], [-0.55, 0.2, 0.0, 0.1, 'A']], broken: ['cref', 'nz'] },
+    ],
+  },
+
+  'moscow-1941': {
+    scaleKm: 450,
+    features: [
+      { type: 'town', at: [0.4, 0.15], label: 'Moscow' },
+      { type: 'town', at: [-0.35, 0.05], label: 'Vyazma' },
+      { type: 'town', at: [-0.3, -0.55], label: 'Bryansk' },
+      { type: 'town', at: [0.35, -0.3], label: 'Tula' },
+      { type: 'town', at: [0.15, 0.55], label: 'Kalinin' },
+      { type: 'front', points: [[-0.6, 0.9], [-0.55, 0.3], [-0.6, -0.3], [-0.55, -0.9]] },
+    ],
+    units: [
+      u('hoep', 'B', 'Panzer Group 4 (Hoepner) & 9th Army', 'armor', -0.6, 0.35),
+      u('kluge', 'B', '4th Army (Kluge)', 'inf', -0.65, 0.0),
+      u('guder', 'B', '2nd Panzer Army (Guderian)', 'armor', -0.65, -0.6),
+      u('sW', 'A', 'Western & Reserve Fronts', 'inf', -0.4, 0.05),
+      u('sB', 'A', 'Bryansk Front', 'inf', -0.4, -0.55),
+      u('zhuk', 'A', 'Zhukov’s rebuilt Western Front', 'inf', 0.3, 0.1),
+      u('sib', 'A', 'Fresh divisions from Siberia & the Far East', 'inf', 0.9, 0.2),
+    ],
+    phases: [
+      { title: 'Operation Typhoon', time: '2–20 October 1941', caption: 'Army Group Centre attacks toward Moscow and encircles huge Soviet armies at Vyazma and Bryansk, taking hundreds of thousands of prisoners. Panic briefly grips Moscow.', move: { hoep: [-0.2, 0.2], guder: [-0.2, -0.5], kluge: [-0.2, 0.0] }, arrows: [[-0.6, 0.35, -0.25, 0.1, 'B'], [-0.65, -0.6, -0.25, -0.55, 'B']], broken: ['sW', 'sB'] },
+      { title: 'Rasputitsa', time: 'Late October–mid November', caption: 'Autumn rain turns the roads to mud and the advance slows almost to a stop. Zhukov takes command and builds a new line on the Mozhaisk position with every man he can find.', move: { hoep: [0.0, 0.2], kluge: [0.0, 0.0], guder: [0.25, -0.35], sW: [-0.5, 0.05], sB: [-0.45, -0.6] }, arrows: [[-0.2, 0.2, 0.0, 0.2, 'B']], broken: ['sW', 'sB'] },
+      { title: 'The final drive', time: '15 November–4 December', caption: 'With the ground frozen, the Germans attack again. Spearheads come within about 30 km of the Kremlin in the north-west, while Guderian fails to take Tula. Temperatures fall far below zero; German troops are still in summer uniforms.', move: { hoep: [0.25, 0.35], kluge: [0.15, 0.05], guder: [0.45, -0.15] }, arrows: [[0.0, 0.2, 0.25, 0.33, 'B'], [0.25, -0.35, 0.45, -0.15, 'B']], broken: ['sW', 'sB'] },
+      { title: 'The counteroffensive', time: '5 December 1941–7 January 1942', caption: 'Fresh Soviet divisions, many from Siberia and the Far East, counterattack in winter gear. The exhausted Germans are driven back 100–250 km; Hitler forbids further retreat and dismisses generals. The myth of German invincibility is broken.', move: { sib: [0.25, 0.2], zhuk: [-0.1, 0.1], hoep: [-0.2, 0.3], kluge: [-0.25, 0.0], guder: [-0.1, -0.3] }, arrows: [[0.3, 0.1, -0.1, 0.1, 'A'], [0.9, 0.2, 0.25, 0.2, 'A']], broken: ['sW', 'sB', 'hoep', 'guder'] },
+    ],
+  },
+
+  'el-alamein-1942': {
+    scaleKm: 65,
+    features: [
+      { type: 'water', poly: [[-1, 1], [1, 1], [1, 0.8], [-1, 0.75]], label: 'Mediterranean' },
+      { type: 'marsh', at: [0.05, -0.9], r: 0.3, label: 'Qattara Depression' },
+      { type: 'wall', points: [[0.05, 0.7], [0.0, 0.2], [0.05, -0.3], [0.0, -0.65]], label: 'Axis minefields (“Devil’s gardens”)', dashed: true },
+      { type: 'town', at: [-0.6, 0.72], label: 'El Alamein' },
+      { type: 'ridge', points: [[0.1, 0.35], [0.2, 0.3]], label: 'Kidney Ridge' },
+      { type: 'town', at: [0.35, 0.4], label: 'Tel el Aqqaqir' },
+    ],
+    units: [
+      u('xxx', 'A', 'XXX Corps infantry', 'inf', -0.35, 0.45),
+      u('aus9', 'A', '9th Australian Division', 'inf', -0.3, 0.68),
+      u('xarm', 'A', 'X Corps armour', 'armor', -0.55, 0.35),
+      u('xiii', 'A', 'XIII Corps (south)', 'inf', -0.35, -0.45),
+      u('guns', 'A', 'About 900 guns', 'art', -0.6, 0.1),
+      u('axN', 'B', 'German–Italian infantry (north)', 'inf', 0.2, 0.45),
+      u('axS', 'B', 'Italian infantry (south)', 'inf', 0.2, -0.45),
+      u('pz', 'B', 'Panzer divisions (Rommel)', 'armor', 0.45, 0.1),
+    ],
+    phases: [
+      { title: 'The barrage', time: '9.40 p.m., 23 October 1942', caption: 'About 900 guns open fire along the line. In the north, infantry advance through the minefields behind engineers clearing narrow lanes; in the south, XIII Corps makes a diversion.', move: { xxx: [0.05, 0.45], xiii: [-0.05, -0.45] }, arrows: [[-0.6, 0.1, 0.1, 0.4, 'A'], [-0.35, 0.45, 0.05, 0.45, 'A'], [-0.35, -0.45, -0.05, -0.45, 'A']] },
+      { title: 'The dogfight', time: '24 October–1 November', caption: 'The armour cannot get through the minefields as planned. For a week Montgomery keeps up the pressure in a “crumbling” battle of attrition. The Australians push north toward the coast, drawing in Rommel’s reserves; panzer counterattacks at Kidney Ridge are beaten off.', move: { aus9: [0.15, 0.7], xarm: [0.1, 0.3], pz: [0.3, 0.45] }, arrows: [[-0.3, 0.68, 0.15, 0.7, 'A'], [0.45, 0.1, 0.25, 0.4, 'B']] },
+      { title: 'Supercharge', time: '2 November', caption: 'Operation Supercharge punches a new hole south of the coast road. British armour, losing heavily, breaks through at Tel el Aqqaqir and the Afrika Korps is worn down to a few dozen tanks.', move: { xarm: [0.4, 0.35], xxx: [0.3, 0.4], pz: [0.55, 0.3] }, arrows: [[0.1, 0.3, 0.4, 0.35, 'A']], broken: ['axN', 'pz'] },
+      { title: 'Rommel retreats', time: '4–11 November', caption: 'Rommel orders a retreat against Hitler’s order to stand fast. Many Italian infantry in the south, without transport, are left behind and captured. Days later the Anglo-American Torch landings take place in north-west Africa.', move: { pz: [0.95, 0.6], axN: [0.9, 0.5], axS: [0.4, -0.5], xiii: [0.3, -0.45], xarm: [0.75, 0.45] }, arrows: [[0.4, 0.35, 0.75, 0.45, 'A'], [0.55, 0.3, 0.95, 0.6, 'B']], broken: ['axN', 'pz', 'axS'] },
+    ],
+  },
+
+  'monte-cassino-1944': {
+    scaleKm: 30,
+    features: [
+      { type: 'hill', at: [-0.05, 0.25], r: 0.15, label: 'Monte Cassino (abbey)' },
+      { type: 'town', at: [0.12, 0.15], label: 'Cassino' },
+      { type: 'river', points: [[0.35, 1], [0.3, 0.3], [0.25, -0.2], [0.35, -1]], label: 'Rapido & Gari' },
+      { type: 'hill', at: [-0.1, 0.6], r: 0.15, label: 'Snakehead ridge / Point 593' },
+      { type: 'hill', at: [-0.25, -0.6], r: 0.25, label: 'Aurunci mountains' },
+      { type: 'road', points: [[0.95, 0.0], [0.15, 0.1], [-0.4, -0.05], [-1, -0.1]], label: 'Route 6 (Liri valley to Rome)' },
+      { type: 'front', points: [[0.15, 1], [0.1, 0.3], [0.2, -0.2], [0.3, -1]] },
+    ],
+    units: [
+      u('ger', 'B', 'German paratroops (abbey & town)', 'inf', -0.05, 0.2),
+      u('gerS', 'B', 'German Gustav Line (Liri)', 'inf', 0.1, -0.2),
+      u('us', 'A', 'US II Corps', 'inf', 0.6, -0.15),
+      u('nz', 'A', 'NZ & Indian divisions', 'inf', 0.6, 0.3),
+      u('pol', 'A', 'Polish II Corps (Anders)', 'inf', 0.3, 0.75),
+      u('fec', 'A', 'French Expeditionary Corps (Juin)', 'inf', 0.6, -0.65),
+      u('bomb', 'A', 'Allied bombers', 'air', 0.9, 0.9),
+    ],
+    phases: [
+      { title: 'The Rapido', time: 'January 1944', caption: 'The first battle: an American attack across the Rapido is shattered, and US troops fight their way into the mountains north of the town but cannot take the abbey heights.', move: { us: [0.3, -0.15] }, arrows: [[0.6, -0.15, 0.32, -0.15, 'A']], broken: ['us'] },
+      { title: 'The abbey destroyed', time: '15 February', caption: 'Believing the Germans are using the ancient Benedictine abbey, the Allies bomb it to rubble. The Germans then occupy the ruins, which make even better defences. New Zealand and Indian assaults fail.', move: { bomb: [-0.05, 0.3], nz: [0.15, 0.2] }, arrows: [[0.9, 0.9, -0.05, 0.3, 'A'], [0.6, 0.3, 0.15, 0.2, 'A']] },
+      { title: 'Rubble', time: 'March', caption: 'A massive bombardment flattens Cassino town, but German paratroopers fight on in the ruins; tanks cannot pass the craters. The third battle also fails.', move: { nz: [0.12, 0.18] }, arrows: [[0.3, 0.2, 0.12, 0.18, 'A']], broken: ['us'] },
+      { title: 'Operation Diadem', time: '11–18 May', caption: 'A great offensive along the whole front. French colonial troops, many of them Moroccan mountain fighters, cross the Aurunci mountains and outflank the line. Threatened with being cut off, the Germans withdraw, and on 18 May a Polish patrol raises its flag over the ruins of the abbey. Rome falls on 4 June.', move: { fec: [-0.4, -0.45], pol: [-0.05, 0.35], gerS: [-0.7, -0.1], ger: [-0.75, 0.15], us: [-0.2, -0.85] }, arrows: [[0.6, -0.65, -0.4, -0.45, 'A'], [0.3, 0.7, -0.05, 0.38, 'A']], broken: ['us', 'ger', 'gerS'] },
+    ],
+  },
+
+  'market-garden-1944': {
+    scaleKm: 110,
+    features: [
+      { type: 'river', points: [[-1, 0.8], [0.0, 0.78], [1, 0.82]], label: 'Lower Rhine' },
+      { type: 'river', points: [[-1, 0.5], [0.0, 0.48], [1, 0.55]], label: 'Waal' },
+      { type: 'river', points: [[-1, 0.25], [0.0, 0.25], [1, 0.3]], label: 'Maas' },
+      { type: 'river', points: [[-1, -0.35], [0.0, -0.32], [1, -0.3]], label: 'Wilhelmina Canal' },
+      { type: 'town', at: [0.1, 0.83], label: 'Arnhem' },
+      { type: 'town', at: [0.1, 0.53], label: 'Nijmegen' },
+      { type: 'town', at: [0.1, 0.29], label: 'Grave' },
+      { type: 'town', at: [0.1, -0.45], label: 'Eindhoven' },
+      { type: 'road', points: [[0.0, -1], [0.0, -0.45], [0.0, 0.25], [0.0, 0.5], [0.0, 0.8]], label: '“Hell’s Highway”' },
+    ],
+    units: [
+      u('xxx', 'A', 'XXX Corps (Horrocks)', 'armor', 0.0, -0.95),
+      u('ab101', 'A', 'US 101st Airborne', 'air', -0.4, -0.4),
+      u('ab82', 'A', 'US 82nd Airborne', 'air', -0.4, 0.4),
+      u('ab1', 'A', 'British 1st Airborne', 'air', -0.45, 0.9),
+      u('frost', 'A', '2nd Para Battalion (Frost)', 'inf', -0.35, 0.95),
+      { ...u('pol', 'A', 'Polish Parachute Brigade (Sosabowski)', 'air', -0.6, 0.95), from: 3 },
+      u('ss', 'B', 'II SS Panzer Corps (Bittrich)', 'armor', 0.72, 0.93),
+      u('gW', 'B', 'German counterattacks on the corridor', 'inf', 0.6, -0.1),
+    ],
+    phases: [
+      { title: 'The carpet of airborne troops', time: '17 September 1944', caption: 'The largest airborne operation yet: three divisions drop to seize the bridges for XXX Corps to drive 100 km up a single road and cross the Rhine at Arnhem. The British land 10 km from their bridge.', move: { ab101: [-0.05, -0.35], ab82: [-0.05, 0.35], ab1: [-0.25, 0.85], frost: [0.05, 0.8], xxx: [0.0, -0.6] }, arrows: [[-0.4, -0.4, -0.05, -0.35, 'A'], [-0.4, 0.4, -0.05, 0.35, 'A'], [-0.35, 0.95, 0.05, 0.82, 'A']] },
+      { title: 'Arnhem bridge', time: '17–21 September', caption: 'Only Frost’s battalion reaches the north end of the Arnhem road bridge, where it holds out for four days against SS armour that happened to be refitting nearby. The rest of the division is pinned at Oosterbeek.', move: { ss: [0.35, 0.93], ab1: [-0.3, 0.8] }, arrows: [[0.72, 0.93, 0.35, 0.93, 'B']], broken: ['frost'] },
+      { title: 'Nijmegen', time: '18–20 September', caption: 'Delays mount: the Son bridge is blown and must be replaced, and German attacks cut the road. On 20 September American paratroopers cross the Waal in flimsy canvas boats under fire to take the Nijmegen bridge.', move: { xxx: [0.0, 0.5], gW: [0.15, -0.1] }, arrows: [[0.0, -0.6, 0.0, 0.45, 'A'], [0.6, -0.1, 0.15, -0.1, 'B']] },
+      { title: '“A bridge too far”', time: '21–25 September', caption: 'XXX Corps cannot break through the last 18 km. The Polish brigade drops south of the Rhine; on the night of 25 September about 2,400 survivors of 1st Airborne are ferried back across the river. Most of the division is lost.', move: { pol: [-0.2, 0.72], ab1: [-0.25, 0.7], xxx: [0.0, 0.62] }, arrows: [[-0.6, 0.95, -0.2, 0.72, 'A'], [-0.3, 0.8, -0.25, 0.68, 'A']], broken: ['frost', 'ab1'] },
+    ],
+  },
+
+  'battle-of-the-bulge-1944': {
+    scaleKm: 130,
+    features: [
+      { type: 'river', points: [[-0.75, 1], [-0.8, 0.3], [-0.7, -0.4], [-0.8, -1]], label: 'Meuse' },
+      { type: 'woods', at: [0.1, 0.0], r: 0.5, label: 'Ardennes' },
+      { type: 'ridge', points: [[0.35, 0.7], [0.55, 0.65]], label: 'Elsenborn Ridge' },
+      { type: 'town', at: [0.3, 0.35], label: 'St Vith' },
+      { type: 'town', at: [0.1, -0.35], label: 'Bastogne' },
+      { type: 'town', at: [-0.7, 0.0], label: 'Dinant' },
+      { type: 'front', points: [[0.6, 1], [0.6, 0.4], [0.55, -0.2], [0.55, -1]] },
+    ],
+    units: [
+      u('ss6', 'B', '6th Panzer Army (Dietrich)', 'armor', 0.85, 0.65),
+      u('p5', 'B', '5th Panzer Army (Manteuffel)', 'armor', 0.85, 0.05),
+      u('a7', 'B', '7th Army', 'inf', 0.85, -0.55),
+      u('elsen', 'A', 'US V Corps (Elsenborn)', 'inf', 0.45, 0.6),
+      u('stv', 'A', 'US 7th Armored (St Vith)', 'armor', 0.3, 0.3),
+      u('bast', 'A', '101st Airborne (McAuliffe)', 'inf', 0.1, -0.35),
+      u('patton', 'A', 'US Third Army (Patton)', 'armor', 0.1, -1.0),
+      u('air', 'A', 'Allied air forces', 'air', -0.6, -0.8),
+    ],
+    phases: [
+      { title: 'Out of the fog', time: '16 December 1944', caption: 'Hitler’s last great offensive in the west strikes thinly held American lines in the Ardennes under cover of fog and low cloud, aiming for the Meuse and Antwerp.', move: { ss6: [0.55, 0.65], p5: [0.45, 0.05], a7: [0.5, -0.5] }, arrows: [[0.85, 0.65, 0.55, 0.65, 'B'], [0.85, 0.05, 0.45, 0.05, 'B']] },
+      { title: 'The shoulders hold', time: '17–23 December', caption: 'In the north, American divisions on the Elsenborn Ridge stop the 6th Panzer Army; St Vith holds for days. In the centre, panzers race west and surround Bastogne.', move: { p5: [-0.3, 0.05], stv: [0.15, 0.25] }, arrows: [[0.45, 0.05, -0.3, 0.05, 'B'], [0.4, -0.15, 0.2, -0.35, 'B']] },
+      { title: '“Nuts!”', time: '22–26 December', caption: 'Surrounded at Bastogne and asked to surrender, General McAuliffe replies “Nuts!”. Patton turns his army north in days. The skies clear, Allied aircraft strike the columns, and the German spearhead runs out of fuel a few kilometres from the Meuse. Patton’s tanks break through to Bastogne on 26 December.', move: { patton: [0.1, -0.45], air: [-0.3, 0.0], p5: [-0.6, 0.05] }, arrows: [[0.1, -0.95, 0.1, -0.45, 'A'], [-0.6, -0.8, -0.3, 0.0, 'A']] },
+      { title: 'The bulge flattened', time: 'January 1945', caption: 'American attacks from north and south squeeze the bulge until the front is restored by late January. Germany has spent its last reserves in the west.', move: { p5: [0.5, 0.1], ss6: [0.8, 0.65], a7: [0.75, -0.5], patton: [0.4, -0.2], elsen: [0.5, 0.45] }, arrows: [[0.1, -0.45, 0.4, -0.2, 'A'], [-0.6, 0.05, 0.5, 0.1, 'B']], broken: ['p5', 'ss6'] },
+    ],
+  },
+
+  'bagration-1944': {
+    scaleKm: 500,
+    features: [
+      { type: 'town', at: [0.3, 0.6], label: 'Vitebsk' },
+      { type: 'town', at: [0.4, 0.25], label: 'Orsha' },
+      { type: 'town', at: [0.45, -0.05], label: 'Mogilev' },
+      { type: 'town', at: [0.35, -0.5], label: 'Bobruisk' },
+      { type: 'town', at: [-0.1, 0.05], label: 'Minsk' },
+      { type: 'marsh', at: [0.0, -0.8], r: 0.3, label: 'Pripet Marshes' },
+      { type: 'front', points: [[0.45, 1], [0.4, 0.6], [0.55, 0.2], [0.55, -0.3], [0.45, -0.7]] },
+    ],
+    units: [
+      u('agc', 'B', 'Army Group Centre (Busch, then Model)', 'inf', 0.3, 0.1),
+      u('vit', 'B', '“Fortified place” Vitebsk', 'fort', 0.3, 0.6),
+      u('bob', 'B', '“Fortified place” Bobruisk', 'fort', 0.35, -0.5),
+      u('b1', 'A', '1st Baltic Front (Bagramyan)', 'inf', 0.6, 0.85),
+      u('b3', 'A', '3rd Belorussian Front (Chernyakhovsky)', 'armor', 0.7, 0.4),
+      u('b2', 'A', '2nd Belorussian Front (Zakharov)', 'inf', 0.75, 0.0),
+      u('b1b', 'A', '1st Belorussian Front (Rokossovsky)', 'armor', 0.65, -0.55),
+    ],
+    phases: [
+      { title: 'Maskirovka', time: 'Spring 1944', caption: 'Soviet deception convinces the Germans that the summer blow will fall in Ukraine. Army Group Centre, stripped of most of its armour, faces four Soviet fronts massing in secret.', move: {}, arrows: [] },
+      { title: 'The storm breaks', time: '22–24 June', caption: 'Three years to the day after the German invasion, the four fronts attack. Hitler’s orders to hold Vitebsk and Bobruisk as “fortified places” leave whole corps to be surrounded.', move: { b1: [0.3, 0.75], b3: [0.25, 0.45], b1b: [0.2, -0.5], b2: [0.6, 0.0] }, arrows: [[0.6, 0.85, 0.3, 0.75, 'A'], [0.7, 0.4, 0.25, 0.45, 'A'], [0.65, -0.55, 0.2, -0.5, 'A']], broken: ['vit', 'bob'] },
+      { title: 'Minsk', time: '3 July', caption: 'Soviet tank spearheads from north and south meet west of Minsk, trapping over 100,000 Germans east of the city. In Moscow, 57,000 prisoners are marched through the streets on 17 July.', move: { b3: [-0.15, 0.15], b1b: [-0.15, -0.05], agc: [0.05, 0.05], b2: [0.2, 0.05] }, arrows: [[0.25, 0.45, -0.15, 0.15, 'A'], [0.2, -0.5, -0.15, -0.05, 'A']], broken: ['vit', 'bob', 'agc'] },
+      { title: 'To the Vistula', time: 'July–August', caption: 'The advance rolls on for hundreds of kilometres to the Vistula and the borders of East Prussia. Army Group Centre has been all but destroyed — the worst German defeat of the war.', move: { b3: [-0.8, 0.4], b1b: [-0.85, -0.2], b1: [-0.6, 0.85], b2: [-0.5, 0.1] }, arrows: [[-0.15, 0.15, -0.8, 0.4, 'A'], [-0.15, -0.05, -0.85, -0.2, 'A']], broken: ['vit', 'bob', 'agc'] },
+    ],
+  },
+};
