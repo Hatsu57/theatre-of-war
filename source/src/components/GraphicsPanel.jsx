@@ -63,6 +63,7 @@ export default function GraphicsPanel() {
                 <p className="mt-1 text-[12px] leading-snug text-slate-500">
                   Choose your settings, then press Apply. They are saved on this device.
                   <span className="mt-0.5 block truncate text-slate-600" title={gpu}>{gpu ? `GPU: ${gpu}` : 'GPU details hidden by the browser'}</span>
+                  {/nvidia|geforce|radeon rx/i.test(gpu) && <span className="block text-emerald-300">Your gaming card is drawing this website.</span>}
                   <span className="block text-slate-600">Version {typeof __TOW_BUILD__ !== 'undefined' ? __TOW_BUILD__ : 'dev'}</span>
                 </p>
               </div>

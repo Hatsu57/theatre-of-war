@@ -1636,7 +1636,7 @@ function UnitCard({ u, battle }) {
   const force = battle?.forces?.[side];
   const fmt = (r) => (Array.isArray(r) ? (r[0] === r[1] ? r[0].toLocaleString() : `${r[0].toLocaleString()}–${r[1].toLocaleString()}`) : null);
   return (
-    <div className="pointer-events-none absolute left-1/2 top-5 w-[230px] -translate-x-1/2 rounded-md border border-white/15 bg-black/80 p-2.5 text-left text-[11px] font-normal leading-snug text-white/90 shadow-xl backdrop-blur" style={{ textShadow: 'none', borderTop: `3px solid ${COLORS[side]}` }}>
+    <div className="pointer-events-none absolute left-1/2 top-5 w-[230px] -translate-x-1/2 rounded-md border border-white/15 bg-black/80 p-2.5 text-left text-[11px] font-normal leading-snug text-white/90 shadow-xl" style={{ textShadow: 'none', borderTop: `3px solid ${COLORS[side]}` }}>
       <div className="mb-1 text-[12px] font-semibold text-white">{u.un.label}</div>
       {army && <div><span className="text-white/50">Army: </span>{army}</div>}
       <div><span className="text-white/50">Type: </span>{kind}</div>

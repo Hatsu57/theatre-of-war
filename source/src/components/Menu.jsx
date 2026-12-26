@@ -138,7 +138,7 @@ export function TitleScreen() {
       {open && (
         <motion.div
           className="fixed inset-0 z-[70] overflow-y-auto"
-          style={{ background: 'radial-gradient(ellipse at 50% 42%, rgba(11,15,23,0.62) 0%, rgba(8,11,17,0.86) 55%, rgba(4,6,10,0.97) 100%)', WebkitBackdropFilter: 'blur(3px)', backdropFilter: 'blur(3px)' }}
+          style={{ background: 'radial-gradient(ellipse at 50% 42%, rgba(11,15,23,0.7) 0%, rgba(8,11,17,0.88) 55%, rgba(4,6,10,0.97) 100%)' }}
           initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.9 } }}
         >
           <div className="flex min-h-full flex-col items-center justify-center px-6 text-center" style={{ paddingTop: 'calc(var(--safe-t) + 32px)', paddingBottom: 'calc(var(--safe-b) + 32px)' }}>
