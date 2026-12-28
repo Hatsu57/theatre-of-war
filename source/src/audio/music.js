@@ -290,7 +290,7 @@ export class MusicDirector {
   }
 
   async advance(immediate = false) {
-    if (!this.ctx || !this.queue?.length) return;
+    if (this.held || !this.ctx || !this.queue?.length) return;
     clearTimeout(this.timer);
     const item = this.queue[this.qi % this.queue.length];
     this.qi++;
@@ -309,6 +309,7 @@ export class MusicDirector {
         this.el.src = url;
         this.el.currentTime = 0;
         await this.el.play();
+        if (token !== this.token) { if (this.held) this.el.pause(); return; }
         this.fadeRecording(0.62, 1.5); // recordings are normalised to −18 LUFS; sit them level with composed pieces
         this.now = { kind: 'rec', title: item.credit.title, artist: item.credit.artist, licence: item.credit.licence, url: item.credit.url };
         this.emit();
@@ -329,12 +330,22 @@ export class MusicDirector {
     this.timer = setTimeout(() => { if (token === this.token) this.advance(); }, 100000);
   }
 
-  stopAll() {
+  /** Stops the music while a battle is open, and takes it up again afterwards. */
+  hold(on) {
+    if (!!this.held === on) return;
+    this.held = on;
+    if (!this.ctx) return;
+    if (!on) { if (this.context && this.engine.started) { this.queue = this.queue?.length ? this.queue : this.programme(); this.advance(true); } return; }
+    this.stopAll(0.25);
+  }
+
+  stopAll(secs = 1) {
     clearTimeout(this.timer);
     this.token = Symbol('stopped');
     this.playing = null;
-    this.composer?.stop(1);
-    if (this.el && !this.el.paused) { this.fadeRecording(0, 1); setTimeout(() => this.el.pause(), 1100); }
+    this.composer?.stop(secs);
+    const token = this.token;
+    if (this.el && !this.el.paused) { this.fadeRecording(0, secs); setTimeout(() => { if (token === this.token) this.el.pause(); }, secs * 1000 + 100); }
     this.now = null;
     this.emit();
   }

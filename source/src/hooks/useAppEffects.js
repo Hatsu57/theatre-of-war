@@ -119,12 +119,15 @@ export function useAudioSync() {
   const replayId = useStore((s) => s.replay?.battleId);
   const groundActive = useStore((s) => s.groundActive);
   const selected = useStore((s) => s.selectedId);
+  const commentator = useStore((s) => s.commentator);
   useEffect(() => {
     const id = viewMode === 'replay' ? replayId : viewMode === 'ground' && groundActive ? selected : null;
     const b = id ? getBattle(id) : null;
-    if (b) audio.setBattle({ active: true, year: Math.floor(b.startYear), era: b.era, intensity: viewMode === 'replay' ? 0.9 : 0.55, distant: viewMode !== 'replay' });
+    if (b) audio.setBattle({ active: true, year: Math.floor(b.startYear), era: b.era, intensity: viewMode === 'replay' ? 0.9 : 0.55, distant: viewMode !== 'replay', voiceOnly: viewMode === 'replay' && commentator });
     else audio.setBattle({ active: false });
-  }, [viewMode, replayId, groundActive, selected]);
+  }, [viewMode, replayId, groundActive, selected, commentator]);
+  // No music in a replay or in the ground view, from the click that opens it (also while it loads).
+  useEffect(() => { audio.setMusicHeld(viewMode === 'replay' || viewMode === 'ground'); }, [viewMode]);
 
   // Music: the period under the cursor, or the cultures of the battle that is open.
   const selectedId = useStore((s) => s.selectedId);

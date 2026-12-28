@@ -130,7 +130,7 @@ export function ReplayHUD() {
     </button>
   );
   const voiceBtn = (
-    <button className={`hud-btn ${isMobile ? '!px-3' : ''} ${commentator ? 'hud-btn-active' : ''}`} onClick={() => setCommentator(!commentator)} aria-pressed={commentator} aria-label={commentator ? 'Commentator on' : 'Commentator off'} title="Commentator: explains the battle as it is fought">
+    <button className={`hud-btn ${isMobile ? '!px-3' : ''} ${commentator ? 'hud-btn-active' : ''}`} onClick={() => setCommentator(!commentator)} aria-pressed={commentator} aria-label={commentator ? 'Commentator on' : 'Commentator off'} title={commentator ? 'Commentator on: only the voice is heard. Switch off to hear the battle.' : 'Commentator: explains the battle as it is fought'}>
       <Icon name="voice" size={16} />{!isMobile && <span>Commentator</span>}
     </button>
   );

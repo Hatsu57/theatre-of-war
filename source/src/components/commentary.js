@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { narrate, scriptKey, spoken } from '../data/narration.js';
 import { loadAsset } from '../utils/assets.js';
 import { useStore } from '../store/useStore.js';
-import { audio } from '../audio/engine.js';
 
 const LEAST = 6.5; // seconds a phase stays up at least, so its movement can be seen
 const readTime = (l) => 0.9 + l.split(/\s+/).length * 0.37; // spoken pace when there is no recording
@@ -51,7 +50,7 @@ export function useCommentary(battle, replay) {
       el.preload = 'auto'; el.onerror = () => { if (r.el !== el) return; const d = spare.shift(); if (d) el.src = new URL(`${d}${id}.mp3`, document.baseURI).href; else r.el = null; };
       r.el = el;
     }
-    return () => { if (r.el) { r.el.pause(); r.el.removeAttribute('src'); r.el.load(); r.el = null; } synth?.cancel(); r.said = -1; r.talking = false; audio.setNarrating(false); };
+    return () => { if (r.el) { r.el.pause(); r.el.removeAttribute('src'); r.el.load(); r.el = null; } synth?.cancel(); r.said = -1; r.talking = false; };
   }, [tl, id]);
 
   // A phase chosen by hand: the commentary goes to its first line.
@@ -64,6 +63,7 @@ export function useCommentary(battle, replay) {
 
   useEffect(() => {
     if (!tl || !on) return undefined;
+    synth?.cancel(); // a war cry still being shouted
     const r = run.current; r.last = performance.now();
     const lineAt = (c) => { let i = tl.first[c.phase]; const lim = tl.first[c.phase + 1] ?? tl.lines.length; while (i + 1 < lim && tl.at[i + 1] <= c.t + 0.05) i++; return i; };
     const tick = () => {
@@ -74,22 +74,21 @@ export function useCommentary(battle, replay) {
       const hold = r.t >= wall - 0.15 && next !== undefined && now - r.since < LEAST * 1000;
       const go = playing && !hold && !document.hidden;
       if (el) {
-        el.muted = st.muted; el.volume = Math.max(0, Math.min(1, st.volume * st.voiceVolume));
+        el.muted = st.muted; el.volume = Math.max(0, Math.min(1, st.volume * st.voiceVolume * 1.35));
         if (go && el.paused && !el.ended) { if (Math.abs(el.currentTime - r.t) > 0.4) el.currentTime = r.t; el.play().catch(() => { /* not allowed before a click: the clock runs on */ }); }
         if (!go && !el.paused) el.pause();
       }
       const speaking = !!el && !el.paused && el.readyState > 2;
-      audio.setNarrating(speaking && !st.muted && st.voiceVolume > 0);
       if (!el && synth) {
         const k = lineAt(r), quiet = st.muted || st.voiceVolume * st.volume <= 0, v = go && !quiet && r.said !== k ? voiceFor() : null;
         if ((!playing || quiet || document.hidden) && r.said >= 0) { synth.cancel(); r.said = -1; r.talking = false; }
         if (v) {
-          const u = new SpeechSynthesisUtterance(spoken(tl.lines[k])); u.voice = v; u.lang = v.lang; u.rate = 0.98; u.volume = Math.min(1, st.volume * st.voiceVolume);
+          const u = new SpeechSynthesisUtterance(spoken(tl.lines[k])); u.voice = v; u.lang = v.lang; u.rate = 0.98; u.volume = Math.min(1, st.volume * st.voiceVolume * 1.35);
           const done = () => { if (r.said === k) { r.talking = false; r.t = Math.max(r.t, (tl.at[k + 1] ?? tl.end) - 0.1); } };
           u.onend = done; u.onerror = done; r.said = k; r.talking = true; r.until = now + readTime(tl.lines[k]) * 2200; synth.speak(u);
         }
         if (r.talking && now > r.until) r.talking = false; // some browsers never report the end
-        if (r.talking) { audio.setNarrating(true); r.t = Math.min(r.t, (tl.at[k + 1] ?? tl.end) - 0.3 - dt); }
+        if (r.talking) { r.t = Math.min(r.t, (tl.at[k + 1] ?? tl.end) - 0.3 - dt); }
       }
       if (go) { if (speaking) r.t = Math.max(r.t - 0.5, el.currentTime); else r.t += dt; }
       if (r.t >= wall - 0.12 && go) {
@@ -98,7 +97,7 @@ export function useCommentary(battle, replay) {
       setLine(lineAt(r));
     };
     const h = setInterval(tick, 100);
-    return () => { clearInterval(h); if (r.el) r.el.pause(); synth?.cancel(); r.said = -1; r.talking = false; audio.setNarrating(false); };
+    return () => { clearInterval(h); if (r.el) r.el.pause(); synth?.cancel(); r.said = -1; r.talking = false; };
   }, [tl, on, playing]);
 
   const restart = () => { const r = run.current; r.t = 0; r.phase = 0; r.since = performance.now(); if (r.el) r.el.currentTime = 0; setLine(0); };

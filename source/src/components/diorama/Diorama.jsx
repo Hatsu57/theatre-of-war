@@ -667,6 +667,7 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
       if (kind === 'shout') {
         // A cry in the side's own language (n = side), over the coded crowd roar.
         const st = useStore.getState();
+        if (st.commentator) return; // nothing speaks over the commentator
         if (!st.muted) shout(sim.cries?.[n], { dist, volume: st.volume });
         audio.emit('cry', { pan: THREE.MathUtils.clamp(behind ? -sndV.x : sndV.x, -1, 1) * 0.85, dist, n: 1 });
         return;

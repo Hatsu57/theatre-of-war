@@ -71,12 +71,10 @@ class SoundEngine {
     const target = this.muted ? 0 : this.volume * this.duck;
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setTargetAtTime(target, t, 0.25);
-    // No music in a battle (replay or Ground View on a battlefield): only the battle is heard.
-    const b = this.battle?.active;
-    const musicLevel = b ? 0 : this.musicVol;
-    this.musicBus.gain.setTargetAtTime(musicLevel, t, 1.2);
-    // Under the commentator's voice the battle steps back, and comes forward again in the pauses.
-    this.sfxBus.gain.setTargetAtTime(this.sfxVol * (this.narrating ? 0.34 : 1.1), t, this.narrating ? 0.2 : 0.7);
+    // The music itself is stopped in a battle (see setMusicHeld); its channel is shut as well.
+    this.musicBus.gain.setTargetAtTime(this.music.held ? 0 : this.musicVol, t, this.music.held ? 0.1 : 0.6);
+    // With the commentator on, only the voice is heard.
+    this.sfxBus.gain.setTargetAtTime(this.battle?.voiceOnly ? 0 : this.sfxVol * 1.1, t, this.battle?.voiceOnly ? 0.1 : 0.5);
   }
 
   setMuted(m) { this.muted = m; this.applyGain(); }
@@ -84,7 +82,8 @@ class SoundEngine {
   setMusicVolume(v) { this.musicVol = v; this.applyGain(); }
   setSfxVolume(v) { this.sfxVol = v; this.applyGain(); }
 
-  setNarrating(on) { if (this.narrating === on) return; this.narrating = on; this.applyGain(); }
+  /** A replay or the ground view is open: the music stops at once, and starts again back on the map. */
+  setMusicHeld(on) { this.music.hold(on); this.applyGain(); }
 
   /** Lower everything while a battle film plays. */
   setDucked(d) { this.duck = d ? 0.15 : 1; this.applyGain(); }
@@ -93,7 +92,7 @@ class SoundEngine {
   setEra() {}
 
   /**
-   * Enter or leave a battle. { active, year, era, intensity 0..1, distant } — distant is used in
+   * Enter or leave a battle. { active, year, era, intensity 0..1, distant, voiceOnly } — distant is used in
    * Ground View, where the fighting is heard across the field rather than around you.
    */
   setBattle(state) {
@@ -105,7 +104,7 @@ class SoundEngine {
 
   /** A sound event from the battle simulation (see BattleSfx.emit). */
   emit(kind, opts) {
-    if (!this.ready() || !this.battle?.active) return;
+    if (!this.ready() || !this.battle?.active || this.battle.voiceOnly) return;
     this.sfx.emit(kind, opts);
   }
 
@@ -114,7 +113,7 @@ class SoundEngine {
   tension() {}
 
   phaseHit() {
-    if (!this.ready() || !this.battle?.active) return;
+    if (!this.ready() || !this.battle?.active || this.battle.voiceOnly) return;
     const y = this.battle.year || 1000;
     if (y < 1870) this.sfx.emit('cry', { pan: (Math.random() - 0.5) * 0.6, dist: 0.35 });
     else this.sfx.emit('shell', { pan: (Math.random() - 0.5) * 0.6, dist: 0.45 });
