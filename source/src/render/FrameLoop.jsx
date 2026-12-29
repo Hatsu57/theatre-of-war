@@ -18,7 +18,7 @@ export default function FrameLoop({ paused = false }) {
       raf = requestAnimationFrame(loop);
       const d = now - last; if (d < least) return;
       last = now;
-      advance(get().clock.elapsedTime + Math.min(d, 250) / 1000); // after a hidden tab, carry on where it was
+      advance(get().clock.elapsedTime + (window.__towFreeze ? 0 : Math.min(d, 250) / 1000)); // after a hidden tab, carry on where it was
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);

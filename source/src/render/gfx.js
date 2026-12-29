@@ -6,8 +6,12 @@
 /** Height in pixels of the picture now being drawn (set by RenderPipeline.js), for shaders that must know how large a pixel is. */
 export const frameHeight = { value: 1080 };
 
-/** Set from the settings (gfxNumbers): lite leaves out of the shaders what shows only from a step or two away. */
-export const detail = { lite: false };
+/**
+ * lite, from the settings: leaves out of the shaders what shows only from a step or two away. far: how much farther off
+ * things count as being when their level of detail is chosen: more than 1 when the picture is small, so that no model is
+ * finer than the pixels can show, and more still while this computer cannot keep up (RenderPipeline.js).
+ */
+export const detail = { lite: false, far: 1 };
 
 export const LEVELS4 = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']];
 export const LEVELS5 = [['off', 'Off'], ...LEVELS4];
@@ -67,7 +71,7 @@ export const GFX_GROUPS = [
 
 const P = (o) => o;
 export const PRESETS = {
-  low: P({ gpu: 'high-performance', dynRes: '30', renderScale: 75, upscaler: 'lanczos', sharpen: 40, aa: 'fxaa', ssaa: 'off', anisotropy: '4', texture: 'low', terrain: 'low', displacement: 'off', shores: 'low', shadows: 'low', smallShadows: 'off', ssao: 'off', gi: 'low', reflections: 'low', water: 'low', waterFx: 'low', trees: 'low', grassRange: 'low', objectRange: 'low', effects: 'low', bloom: 'off', physics: 'low' }),
+  low: P({ gpu: 'high-performance', dynRes: '45', renderScale: 75, upscaler: 'lanczos', sharpen: 40, aa: 'fxaa', ssaa: 'off', anisotropy: '4', texture: 'low', terrain: 'low', displacement: 'off', shores: 'low', shadows: 'low', smallShadows: 'off', ssao: 'off', gi: 'low', reflections: 'low', water: 'low', waterFx: 'low', trees: 'low', grassRange: 'low', objectRange: 'low', effects: 'low', bloom: 'off', physics: 'low' }),
   medium: P({ gpu: 'high-performance', dynRes: '45', renderScale: 100, upscaler: 'lanczos', sharpen: 25, aa: 'smaa', ssaa: 'off', anisotropy: '8', texture: 'medium', terrain: 'medium', displacement: 'low', shores: 'medium', shadows: 'medium', smallShadows: 'off', ssao: 'low', gi: 'medium', reflections: 'medium', water: 'medium', waterFx: 'medium', trees: 'medium', grassRange: 'medium', objectRange: 'medium', effects: 'medium', bloom: 'low', physics: 'medium' }),
   high: P({ gpu: 'high-performance', dynRes: '60', renderScale: 100, upscaler: 'lanczos', sharpen: 20, aa: 'smaa', ssaa: 'off', anisotropy: '16', texture: 'high', terrain: 'high', displacement: 'medium', shores: 'high', shadows: 'high', smallShadows: 'on', ssao: 'high', gi: 'high', reflections: 'high', water: 'high', waterFx: 'high', trees: 'high', grassRange: 'high', objectRange: 'high', effects: 'high', bloom: 'medium', physics: 'high' }),
   ultra: P({ gpu: 'high-performance', dynRes: '60', renderScale: 100, upscaler: 'lanczos', sharpen: 15, aa: 'taa', ssaa: 'off', anisotropy: '16', texture: 'ultra', terrain: 'ultra', displacement: 'ultra', shores: 'ultra', shadows: 'ultra', smallShadows: 'on', ssao: 'ultra', gi: 'ultra', reflections: 'ultra', water: 'ultra', waterFx: 'ultra', trees: 'ultra', grassRange: 'ultra', objectRange: 'ultra', effects: 'ultra', bloom: 'high', physics: 'ultra' }),
@@ -115,14 +119,17 @@ export function isIntegratedGpu(name) {
   return /intel\(r\)? (u?hd|iris)|intel.*graphics|uhd graphics|iris|amd radeon\(tm\) graphics|radeon\(tm\) graphics|radeon graphics|vega \d|radeon 7\d0m|radeon 8\d0m/.test(g);
 }
 
-/** Starting preset for this device: Ultra on desktops with a dedicated GPU, Low on phones. */
+/** Starting preset for this device: Ultra on desktops with a dedicated GPU, Low on phones and on ordinary integrated graphics. */
 export function defaultPreset(isMobile) {
   if (isMobile) return 'low';
   const g = gpuCached().toLowerCase();
   if (/swiftshader|llvmpipe|software/.test(g)) return 'low';
   if (/nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|amd radeon(?! graphics)|arc a|apple m[1-9] (pro|max|ultra)/.test(g)) return 'ultra';
-  if (/apple m[1-9]|radeon|iris xe/.test(g)) return 'high';
-  return 'medium';
+  // Few processor cores or little memory go with a weak graphics chip: start light, whatever its name says.
+  const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  if (/apple m[1-9]/.test(g)) return 'high';
+  if (/iris xe|radeon (7|8|9)\d0m|arc/.test(g)) return weak ? 'low' : 'medium';
+  return weak || !g || isIntegratedGpu(g) ? 'low' : 'medium';
 }
 
 const KEY = 'tow.gfx.v1';

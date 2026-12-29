@@ -689,6 +689,7 @@ export class SoldierSet {
   }
   /** d2: squared distance to the camera (board units). tr: his traits, one object per man. */
   put(matrix, d2, anim, act, tr) {
+    d2 *= detail.far * detail.far;
     const last = this.meshes.length - 1;
     let k = 0;
     while (k < last && d2 > this.range2[k]) k++;

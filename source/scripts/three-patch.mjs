@@ -1,4 +1,4 @@
-// Three small changes to three.js r169, made while the website is built (node_modules stays untouched).
+// Four small changes to three.js r169, made while the website is built (node_modules stays untouched).
 //
 // 1. Shaders never freeze the page. three asks the graphics driver for a program's uniforms in the very frame that
 //    first needs it, and the browser then waits until the driver has built it: on an integrated GPU under Windows that
@@ -6,7 +6,9 @@
 //    built (in the background, on other threads) is left out of the picture instead, and renderer.skipped counts it.
 // 2. A program is asked for its error text only if it failed: each question is a round trip to the browser's GPU process.
 // 3. compileAsync no longer trips over a material that was thrown away while its shader was being built.
+// 4. An object marked occluded (components/ground/view.js) is left out of the picture, but still casts its shadow.
 const EDITS = [
+  ['if ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) {', 'if ( object.occluded !== true && ( ! object.frustumCulled || _frustum.intersectsObject( object ) ) ) {'],
   ['if ( renderer.debug.checkShaderErrors ) {\n\n\t\t\tconst programLog', 'if ( renderer.debug.checkShaderErrors && gl.getProgramParameter( program, gl.LINK_STATUS ) === false ) {\n\n\t\t\tconst programLog'],
   ['programReady = gl.getProgramParameter( program, COMPLETION_STATUS_KHR );',
     'const now = performance.now(); if ( now - ( this.askedAt || 0 ) < 30 ) return false; this.askedAt = now;\n\t\t\tprogramReady = gl.getProgramParameter( program, COMPLETION_STATUS_KHR ) !== false;'],

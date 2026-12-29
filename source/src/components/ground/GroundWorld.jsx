@@ -15,6 +15,7 @@ import { getBattle } from '../../data/catalog.js';
 import { loadGround } from './groundData.js';
 import { bakeNormals, innerGeometry, outerGeometry, nearGeometry, terrainMaterials, texture, applyPbr, applyWater, setCuts, groundTint , features } from './terrain.js';
 import { prewarm } from '../../render/prewarm.js';
+import { Occluders } from './occlude.js';
 import { renderStats } from '../../render/RenderPipeline.js';
 import { View } from './view.js';
 import { Solids } from './solids.js';
@@ -583,7 +584,7 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
     markGroundPending('scenery');
     // Wall and earth scans at 1K at most: they are seen from metres away at the closest, and the 2K arrays
     // would add about 200 MB of video memory on top of the terrain's.
-    let s = null;
+    let s = null; g.occ = view.occ = new Occluders((x, z) => g.height(x, z), g.hoHalf);
     try { s = buildSiege(g, battle, { isMobile, time, textureSize: Math.min(1024, tier.textureSize), aniso, scope, sun: atmo.sun, sunI: atmo.sunIntensity }); } catch (e) { console.warn('siege scenery', e); }
     // Hidden until its shaders are compiled off the main path (see below).
     if (s) {
@@ -625,7 +626,8 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
   // Object range: instances of houses, tents, walls and soldiers beyond it are not drawn.
   const objRange = useMemo(() => ({ value: 2500 }), []);
   objRange.value = 2500 * tier.objectRange;
-  useFrame(() => { siege?.update?.(view, objRange.value, time.value); field?.update(view, objRange.value, time.value); });
+  useFrame(() => { siege?.update?.(view, objRange.value, time.value); field?.update(view, objRange.value, time.value); view.mark(scene); });
+  useMemo(() => { try { if (localStorage.getItem('tow.debug')) window.__towView = view; } catch { /* storage blocked */ } }, [view]);
   useEffect(() => {
     if (!siege) return;
     siege.group.traverse((o) => {

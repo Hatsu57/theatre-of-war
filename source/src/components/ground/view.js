@@ -3,12 +3,13 @@
 // tents, walls and men are all filled into their draw lists from here, just before each frame, so they are
 // back the moment the observer turns towards them.
 import * as THREE from 'three';
+import { detail } from '../../render/gfx.js';
 
 const _v = new THREE.Matrix4(), _w = new THREE.Matrix4(), _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
 
 /** The frame's view: position, frustum, and the sun, so that things just out of the picture still throw their shadow into it. */
 export class View {
-  constructor() { this.f = new THREE.Frustum(); this.x = 0; this.y = 0; this.z = 0; this.sx = 0; this.sz = 0; this.shadow = 0; this.stamp = 0; this.key = new Float64Array(9); }
+  constructor() { this.f = new THREE.Frustum(); this.x = 0; this.y = 0; this.z = 0; this.sx = 0; this.sz = 0; this.shadow = 0; this.stamp = 0; this.key = new Float64Array(9); this.occ = null; }
   /** sun: unit vector towards the sun; shadow: metres round the eye in which shadows are drawn (0: none). */
   set(camera, sun, shadow) { camera.updateMatrixWorld(); return this._set(camera, sun, shadow, camera.position, camera.matrixWorld.elements, camera.matrixWorldInverse); }
   /** The same for things inside an object that is itself placed and scaled (world: its matrix); sun and shadow in its own measure. */
@@ -23,17 +24,30 @@ export class View {
     this.f.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, inverse));
     const up = Math.max(0.12, sun ? sun.y : 1);
     this.sx = sun ? -sun.x / up : 0; this.sz = sun ? -sun.z / up : 0; this.shadow = shadow;
+    this.occ?.look(p.x, p.y, p.z);
     this.stamp++;
     return true;
   }
+  /** Is this ball in the picture, and not behind a wall, a house or a hill (occlude.js)? */
+  _clear(r) { const c = _s.center; _s.radius = r; return this.f.intersectsSphere(_s) && !this.occ?.hides(c.x, c.y, c.z, r); }
   /** Is any part of this sphere in the picture? h: height that casts a shadow (0: does not matter). */
   sees(x, y, z, r, h = 0) {
-    _s.center.set(x, y, z); _s.radius = r;
-    if (this.f.intersectsSphere(_s)) return true;
+    _s.center.set(x, y, z);
+    if (this._clear(r)) return true;
     if (!h || !this.shadow || Math.hypot(x - this.x, z - this.z) > this.shadow + r) return false;
     // its shadow: the same sphere slid along the ground away from the sun, in two steps
-    for (const k of [0.5, 1]) { _s.center.set(x + this.sx * h * k, y - h * k * 0.5, z + this.sz * h * k); if (this.f.intersectsSphere(_s)) return true; }
+    for (const k of [0.5, 1]) { _s.center.set(x + this.sx * h * k, y - h * k * 0.5, z + this.sz * h * k); if (this._clear(r)) return true; }
     return false;
+  }
+  /** Marks what is hidden among the things the renderer sorts out by itself; it then leaves them out of the picture, though not out of the shadows. */
+  mark(root) {
+    const occ = this.occ; let n = 0;
+    root.traverseVisible((o) => {
+      if (!o.isMesh || !o.frustumCulled) return;
+      const b = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere; if (!b) return;
+      _s.copy(b).applyMatrix4(o.matrixWorld); const c = _s.center; o.occluded = !!occ && occ.hides(c.x, c.y, c.z, _s.radius); if (o.occluded) n++;
+    });
+    this.hidden = n;
   }
 }
 
@@ -83,7 +97,7 @@ export class ViewSet {
     this.last = null;
   }
   update(view, range = Infinity) {
-    const lim = Math.min(range, this.max), k = view.stamp * 1e6 + (lim === Infinity ? 0 : lim);
+    const lim = Math.min(range, this.max), far = Math.round(detail.far * 20) / 20, k = `${view.stamp},${lim},${far}`;
     if (k === this.last) return; this.last = k;
     const L = this.lods, S = this.sph; for (const l of L) l.n = 0;
     for (const c of this.cells) {
@@ -92,7 +106,7 @@ export class ViewSet {
       for (let i = c.from; i < c.to; i++) {
         const o = i * 5, x = S[o], z = S[o + 2], d = Math.hypot(x - view.x, S[o + 1] - view.y, z - view.z) - S[o + 3] * 0.7;
         if (d > lim || !view.sees(x, S[o + 1], z, S[o + 3], d < view.shadow ? S[o + 4] : 0)) continue;
-        let q = 0; while (q < L.length - 1 && (d > L[q].dist || L[q].n >= L[q].cap)) q++;
+        let q = 0; while (q < L.length - 1 && (d * far > L[q].dist || L[q].n >= L[q].cap)) q++;
         const l = L[q]; if (l.n >= l.cap) continue;
         l.mesh.instanceMatrix.array.set(this.mat.subarray(i * 16, i * 16 + 16), l.n * 16); l.mesh.instanceColor.array.set(this.col.subarray(i * 3, i * 3 + 3), l.n * 3); l.n++;
       }

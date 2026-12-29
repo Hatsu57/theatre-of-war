@@ -15,7 +15,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { quadVert, compositeFrag, taaFrag, dofFrag, finalFrag, accumFrag, copyFrag, shaftFrag, meterFrag } from './shaders.js';
 import { AIR } from './air.js';
-import { frameHeight } from './gfx.js';
+import { frameHeight, detail } from './gfx.js';
 
 // three r169's GTAOPass reads a normal buffer it never made when given only a depth texture.
 //
@@ -228,7 +228,7 @@ export class RenderPipeline {
   _dynamic(dt) {
     if (this.dyn === undefined) { this.dyn = 1; this._ema = 0; this._dynT = 0; this._good = 0; this._fail = {}; }
     const target = this.opts?.dynRes || 0;
-    if (!target) { this.dyn = 1; return; }
+    if (!target) { this.dyn = 1; this.thin = 1; return; }
     // A single long frame (a texture upload, a tab switch, a shader warm-up) says nothing about the
     // GPU's speed: it must not knock the resolution down.
     if (!dt) return;
@@ -239,6 +239,9 @@ export class RenderPipeline {
     const T = 1000 / target, now = performance.now();
     if (this._dynT < 0.5) return;
     this._dynT = 0;
+    // A smaller picture alone does not help where the models themselves are too much: then those far off get simpler too.
+    if (this._ema > T * 1.12 && this.dyn < 0.8) this.thin = Math.min(2.4, (this.thin || 1) + 0.15);
+    else if (this.thin > 1 && this._ema < T * 1.04 && this.dyn >= 0.95) this.thin = Math.max(1, this.thin - 0.05);
     const lv = Math.round(this.dyn * 20);
     if (this.gpuMs && now - this._gpuAt < 1500) {
       // Known graphics time: go straight to the scale that fills about three quarters of the frame.
@@ -289,6 +292,7 @@ export class RenderPipeline {
     this._gpuBegin();
     const scale = Math.min(o.renderScale * this.dyn, 4096 / Math.max(buf.x, buf.y));
     const w = Math.max(1, Math.round(buf.x * scale)), h = Math.max(1, Math.round(buf.y * scale));
+    detail.far = Math.min(1.8, Math.max(1, 800 / (buf.y * Math.min(1, o.renderScale))) * (detail.lite ? 1.4 : 1)) * (this.thin || 1);
     const stats = this.stats || (this.stats = renderStats);
     stats.w = w; stats.h = h; stats.outW = buf.x; stats.outH = buf.y; stats.scale = scale; stats.dyn = this.dyn;
     if (typeof window !== 'undefined') window.__towRender = stats;

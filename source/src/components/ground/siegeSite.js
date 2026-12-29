@@ -228,7 +228,7 @@ export function buildSiege(g, battle, { isMobile, time = { value: 0 }, textureSi
   // One material and one set of wall scans per site. Bastioned works have their own (fortress.js); everything else is laid by fortifications.js.
   const landmark = keep(landmarkMaterial({ set: 'theo', textureSize, scope, aniso }));
   landmark.userData.objRange = true;
-  const W = new Works({ H, land, lim, solids, mat: landmark, keep, seed: battle.id.length * 31 + year });
+  const W = new Works({ H, land, lim, solids, occ: g.occ, mat: landmark, keep, seed: battle.id.length * 31 + year });
   let walks = [], front = [], breach = null; // where defenders stand; points on the walls facing the camp: { x, z, nx, nz, top, tx, tz }
   const n = trace.length, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   if (works) {
@@ -510,7 +510,7 @@ export function buildSiege(g, battle, { isMobile, time = { value: 0 }, textureSi
     async addTown({ nearR, aniso: an }) {
       const t = await buildTown(plan, { rand, nearR, aniso: an, shadow: !isMobile });
       if (gone) { t.dispose(); return null; }
-      town = t; group.add(t.group); t.solid(solids);
+      town = t; group.add(t.group); t.solid(solids, g.occ);
       { const a = avenues[0]; group.userData.street = [(a[1][0] + a[2][0]) / 2, (a[1][1] + a[2][1]) / 2]; group.userData.streetDir = [a[2][0] - a[1][0], a[2][1] - a[1][1]]; }
       return t;
     },

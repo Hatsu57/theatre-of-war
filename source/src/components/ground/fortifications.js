@@ -239,9 +239,12 @@ export class Works {
       const turn = (p, q, w) => { if (!p || !q || !w) return 0; const u = [q[0] - p[0], q[1] - p[1]], v = [w[0] - q[0], w[1] - q[1]], c0 = (u[0] * v[0] + u[1] * v[1]) / ((Math.hypot(...u) * Math.hypot(...v)) || 1); return Math.min(1.2, (T / 2) * Math.tan(Math.acos(Math.max(-1, Math.min(1, c0))) / 2) + 0.04); };
       const e0 = turn(closed || i ? pts[(i - 1 + n) % n] : null, a, b), e1 = turn(a, b, closed || i + 2 < n ? pts[(i + 2) % n] : null);
       const gate = new Map(); for (const g of gates) { const t = (g.x - a[0]) * tx + (g.z - a[1]) * tz, q = Math.abs((g.x - a[0]) * nx + (g.z - a[1]) * nz); if (t > 0 && t < len && q < (g.reach || 60)) gate.set(Math.min(m - 1, Math.floor(t / pl)), g); }
+      // Unbroken lengths of the wall hide what is behind them (occlude.js), in pieces of up to eight bays that lap over each other.
+      let from = -1, low = 1e9; const shut = (k) => { if (from >= 0 && k > from) { const p = pl * from, q = pl * k; c.occ?.add(a[0] + tx * p, a[1] + tz * p, a[0] + tx * q, a[1] + tz * q, low, low, 1600); } from = -1; low = 1e9; };
+      const whole = (k, y) => { if (from >= 0 && k - from >= 8) { const was = Math.min(ends[k - 1], ends[k]) + H; shut(k); from = k - 1; low = was; } if (from < 0) from = k; low = Math.min(low, y + H - 0.3); };
       for (let k = 0; k < m; k++) {
-        const x = a[0] + tx * pl * (k + 0.5), z = a[1] + tz * pl * (k + 0.5); if (!inPatch(x, z) || !c.land(x, z) || skip?.(x, z)) { run += pl; continue; }
-        const y0 = ends[k], y1 = ends[k + 1], y = (y0 + y1) / 2, sl = (along * (y1 - y0)) / pl, xa = k ? 0 : e0, xb = k === m - 1 ? e1 : 0, sh = (xb - xa) / 2, item = { p: [x + tx * sh, y + ((y1 - y0) / pl) * sh, z + tz * sh], s: [(pl + xa + xb) / L0, 1, 1], r: yaw, gx: sl * ex, gz: sl * ez }, D = { L: L0, H, T, arches }, g = gate.get(k), hurt = ruin ? ruin(x, z) : 0; seq++;
+        const x = a[0] + tx * pl * (k + 0.5), z = a[1] + tz * pl * (k + 0.5); if (!inPatch(x, z) || !c.land(x, z) || skip?.(x, z)) { shut(k); run += pl; continue; }
+        const y0 = ends[k], y1 = ends[k + 1], y = (y0 + y1) / 2, sl = (along * (y1 - y0)) / pl, xa = k ? 0 : e0, xb = k === m - 1 ? e1 : 0, sh = (xb - xa) / 2, item = { p: [x + tx * sh, y + ((y1 - y0) / pl) * sh, z + tz * sh], s: [(pl + xa + xb) / L0, 1, 1], r: yaw, gx: sl * ex, gz: sl * ez }, D = { L: L0, H, T, arches }, g = gate.get(k), hurt = ruin ? ruin(x, z) : 0; seq++; if (g || hurt > 0.5) shut(k); else whole(k, Math.min(y0, y1));
         run += pl; if (every) while (next < run - pl * 1.5) next += every;
         const slopeY = (off) => y + sl * off;
         if (g) {
@@ -263,7 +266,7 @@ export class Works {
         const isT = every && run >= next && ![...gate.keys()].some((q) => Math.abs(q - k) < 2);
         if (men && !isT) this.walks.push({ x: x + nx * Math.max(-0.1, T / 2 - 1.35), z: z + nz * Math.max(-0.1, T / 2 - 1.35), nx, nz, top: y + H, sl: along * sl, len: pl, tx, tz, main, key });
         if (main) this.front.push({ x, z, nx, nz, top: y + H, tx, tz });
-        if (!isT) continue;
+        if (!isT) { if (k === m - 1) shut(m); continue; } if (k === m - 1) shut(m);
         nt++; next = every * (0.5 + shift + nt) + (this.r() - 0.5) * every * 0.16; if (next < run + every * 0.5) next += every; this.towers++;
         const t = tower, list = t.kinds, kd = list[Math.floor(this.r() * list.length)], it = { p: [x, y, z], s: [1, 1, 1], r: yaw, gx: 0, gz: 0 };
         { const sq = kd === 'sq', r = t.r ?? t.w * 0.54, z0 = T > 3 ? -0.55 : -T / 2, zc = sq ? (z0 + T / 2 + t.d) / 2 : T / 2 + r * 0.62; this.tops.push({ x: x + nx * zc, z: z + nz * zc, nx, nz, w: sq ? t.w : r * 1.8, d: sq ? T / 2 + t.d - z0 : r * 1.8, top: y + t.h, key }); }

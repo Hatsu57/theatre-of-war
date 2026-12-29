@@ -149,6 +149,26 @@ function decode(raw) {
   return raw.parts.map((e) => ({ ...e, near: geo(e.near), far: geo(e.far) }));
 }
 
+/** The solid core of each house for occlude.js: sheets along its two middles, up to the lowest point of the roof above them. */
+function cores(parts, houses, occ) {
+  const N = 20, plan = parts.map(({ far: g }) => {
+    if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, P = g.attributes.position, I = g.index, sx = (b.max.x - b.min.x) / N, sz = (b.max.z - b.min.z) / N, h = new Float32Array(N * N).fill(-1);
+    for (let i = 0; i < I.count; i += 3) { // the roof, looked at from above
+      const [a, c, d] = [I.getX(i), I.getX(i + 1), I.getX(i + 2)], x0 = P.getX(a), z0 = P.getZ(a), x1 = P.getX(c), z1 = P.getZ(c), x2 = P.getX(d), z2 = P.getZ(d), q = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0); if (Math.abs(q) < 1e-5) continue;
+      for (let v = Math.max(0, Math.floor((Math.min(z0, z1, z2) - b.min.z) / sz)); v < N && b.min.z + v * sz < Math.max(z0, z1, z2); v++) for (let u = Math.max(0, Math.floor((Math.min(x0, x1, x2) - b.min.x) / sx)); u < N && b.min.x + u * sx < Math.max(x0, x1, x2); u++) {
+        const x = b.min.x + (u + 0.5) * sx, z = b.min.z + (v + 0.5) * sz, s = ((x - x0) * (z2 - z0) - (x2 - x0) * (z - z0)) / q, t = ((x1 - x0) * (z - z0) - (x - x0) * (z1 - z0)) / q;
+        if (s >= 0 && t >= 0 && s + t <= 1) h[v * N + u] = Math.max(h[v * N + u], P.getY(a) + (P.getY(c) - P.getY(a)) * s + (P.getY(d) - P.getY(a)) * t);
+      }
+    }
+    const line = (f) => { let best = null; for (let w = 6; w < 14; w++) for (const e of [1, 2, 3, 4]) { let m = 1e9; for (let i = e; i < N - e; i++) m = Math.min(m, f(i, w)); if (m > 2.5 && (!best || m * (N - 2 * e) > best.v)) best = { v: m * (N - 2 * e), m, w, e }; } return best; };
+    const A = line((i, w) => h[w * N + i]), B = line((i, w) => h[i * N + w]), out = [];
+    if (A) out.push([b.min.x + A.e * sx, b.min.z + (A.w + 0.5) * sz, b.max.x - A.e * sx, b.min.z + (A.w + 0.5) * sz, A.m]);
+    if (B) out.push([b.min.x + (B.w + 0.5) * sx, b.min.z + B.e * sz, b.min.x + (B.w + 0.5) * sx, b.max.z - B.e * sz, B.m]);
+    return out;
+  });
+  for (const o of houses) { const c = Math.cos(o.r), s = Math.sin(o.r); for (const [x0, z0, x1, z1, y] of plan[o.v]) occ.add(o.x + x0 * c + z0 * s, o.z - x0 * s + z0 * c, o.x + x1 * c + z1 * s, o.z - x1 * s + z1 * c, o.y + y * 0.95, o.y + y * 0.95, 450); }
+}
+
 /** Loads a kit: { parts: [{ near, far }], maps: { near, nearN, far, farN } }; near: also the full-size textures. */
 export async function loadHouseKit(kit, { aniso = 8, near = true } = {}) {
   const N = `models/houses-${kit}`, img = (n, on = true) => (on ? loadImageAsset(n) : null);
@@ -253,7 +273,8 @@ export async function buildTown(plan, { rand, nearR = 170, aniso = 8, shadow = t
   return {
     group, plan,
     /** Its houses stop whoever walks into them. */
-    solid(solids) {
+    solid(solids, occ) {
+      if (occ) cores(parts, plan.houses, occ);
       const bb = parts.map((p) => { p.near.computeBoundingBox(); return p.near.boundingBox; });
       for (const h of plan.houses) { const b = bb[h.v], c = Math.cos(h.r), s = Math.sin(h.r), x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2, e = 0.45; solids.block(h.x + x * c + z * s, h.z - x * s + z * c, h.r, (b.max.x - b.min.x) / 2 - e, (b.max.z - b.min.z) / 2 - e, h.y - 3, h.y + b.max.y); }
     },
