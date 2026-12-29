@@ -1,8 +1,9 @@
 // Soldiers of the ground view: the same Blender-made men and horses as the battle replays, drawn at
 // life size. Men stand in square cells; each frame only the cells in view are drawn, every man at the
 // detail his distance calls for (about 20,000 triangles at arm's length down to a few hundred far off).
+import { breathe } from '../../utils/breathe.js';
 import * as THREE from 'three';
-import { SoldierSet, figureSpec, figureTraits, skinFor, northFor, motleyFor, FIG_SCALE } from '../diorama/soldiers.js';
+import { SoldierSet, figureLevels, figureSpec, figureTraits, skinFor, northFor, motleyFor, FIG_SCALE } from '../diorama/soldiers.js';
 
 const CELL = 60;
 const SCALE = 1.75 / FIG_SCALE;        // metres per figure unit
@@ -18,11 +19,13 @@ export async function buildArmy(roster, { rand, isMobile, shadow = true, H = nul
   const sets = [];
   for (const { kit, year, kind, nation, men } of roster) {
     if (!men.length) continue;
-    await new Promise((f) => setTimeout(f, 0)); // the page stays alive between one troop and the next
+    await breathe(); // the page stays alive between one troop and the next
     const spec = figureSpec(kit, year, kind, nation, { field });
     const n = men.length;
     const caps = roster.length > 8 ? (isMobile ? [2, 12, 60] : [9, 80, 420]) : isMobile ? [3, 24, 160] : [14, 130, 900];
+    const figs = await figureLevels(spec, [0, 1, 2, 3]);
     const set = new SoldierSet(spec, n, {
+      figs,
       levels: [...caps.map((c, i) => [i, Math.min(c, n)]), [3, n]],
       ranges: RANGES.map((r) => r / SCALE), skin: skinFor(nation), north: northFor(nation), motley: motleyFor(year), shadowLevels: shadow ? 3 : 0,
     });

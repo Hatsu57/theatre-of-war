@@ -3,6 +3,7 @@
 // combat simulation (ballistic arrows, roundshot that ricochets, shells, musket volleys, melee)
 // whose impacts are tested against the figures, so casualties come from the simulated physics.
 // Unit positions per phase come only from the replay data; the fighting in between is illustrative.
+import { breathe } from '../../utils/breathe.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { LabelLayout } from './labels.js';
@@ -40,7 +41,7 @@ import { batteryOf, detachment, gunModel, GUN_S } from './guns.js';
 import { tankModel, tanksOf } from './tanks.js';
 import { ParticlePool } from './particles.js';
 import { nationOf, kitFor, contingentOf, armsOf } from './kits.js';
-import { figureSpec, figureTraits, SoldierSet, LOAD, FIG_SCALE, skinFor, northFor, motleyFor, STYLE } from './soldiers.js';
+import { figureSpec, figureTraits, SoldierSet, figureLevels, LOAD, FIG_SCALE, skinFor, northFor, motleyFor, STYLE } from './soldiers.js';
 import { townPlan } from './boardTown.js';
 import { solidGround } from './solidGround.js';
 import { boardLandmark, fortFor, landmarkMaterial } from '../landmarks/catalog.js';
@@ -427,18 +428,19 @@ function tankPark(replay, battle, side, nation) {
 }
 const WHITE_C = new THREE.Color(1, 1, 1);
 
-function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
-  const { size } = useThree();
-  const guns = useMemo(() => {
+/**
+ * Gets the two sides ready: the plan of the battle, the guns, and the figures of every troop. This is up to several
+ * seconds of work on a slow processor, so it is done piece by piece and the page stays alive in between; they take the
+ * field when all is ready. gone(): the replay was closed meanwhile.
+ */
+async function muster({ replay, battle, isMobile }, gone) {
+  const rest = breathe; await rest(); if (gone()) return null;
+  const guns = (() => {
     const b = battle.belligerents || {}, sand = battle.lat < 33.5 || (battle.lat < 37.3 && battle.lon < 11.5);
     return { A: gunPark(replay, battle, 'A', armsOf(nationOf(b.sideA)), sand && battle.year >= 1900), B: gunPark(replay, battle, 'B', armsOf(nationOf(b.sideB)), sand && battle.year >= 1900) };
-  }, [replay, battle]);
-  const sim = useMemo(() => { const s0 = buildSim(replay, battle, isMobile, guns); s0.cries = criesFor(battle); return s0; }, [replay, battle, isMobile, guns]);
-  useEffect(() => () => silence(), []);
-  if (import.meta.env.DEV) window.__sim = sim;
-  const naval = battle.type === 'naval';
-  const waterY = (naval ? -0.002 : WATER) * R;
-  const geos = useMemo(() => {
+  })();
+  const sim = buildSim(replay, battle, isMobile, guns); sim.cries = criesFor(battle); await rest(); if (gone()) return null;
+  const geos = (() => {
     const b = battle.belligerents || {};
     const kits = ['A', 'B'].map((side, i) => {
       const names = side === 'A' ? b.sideA : b.sideB;
@@ -455,9 +457,8 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
       guns[side].models.forEach((g, i) => { out[`gun${side}${i}`] = g.base; out[`gun${side}${i}m`] = g.move; if (g.rope) out[`gun${side}${i}r`] = g.rope; });
     });
     return out;
-  }, [battle, guns]);
-  useEffect(() => () => Object.values(geos).forEach((g) => g.dispose && g.dispose()), [geos]);
-  const counts = useMemo(() => {
+  })(); await rest();
+  const counts = (() => {
     const c = Object.fromEntries(MESHES.map((t) => [t, 0]));
     const own = { A: nationOf(battle.belligerents?.sideA), B: nationOf(battle.belligerents?.sideB) };
     for (const u of sim.units) for (const [i, f] of u.figs.entries()) { f.mesh = meshKey(f.type, u.side);
@@ -465,13 +466,13 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
       if (f.type === 'inf' || f.type === 'cav' || f.type === 'arch') { if (u.guest === undefined) u.guest = contingentOf(u.un.label, own[u.side], battle.year, f.type); if (u.guest) { f.mesh += `:${u.guest}`; c[f.mesh] ??= 0; } }
       if (f.type === 'tank') { const l = geos.parks[u.side].units[u.un.id]; f.mesh += l[i % l.length]; } if (f.type === 'gun') { f.mesh += f.gi; c[f.mesh + 'm']++; if (f.g.rope) c[f.mesh + 'r']++; } if (f.mesh in c) c[f.mesh]++; }
     return c;
-  }, [sim]);
+  })();
   // Foot and horse of each side: procedural, GPU-posed soldiers in the side's period kit, with
   // three levels of detail (see soldiers.js). Each man gets his own build, face, hair and wear.
-  const sets = useMemo(() => {
+  const sets = await (async () => {
     const b = battle.belligerents || {};
     const out = {};
-    ['A', 'B'].forEach((side, i) => {
+    for (const [i, side] of ['A', 'B'].entries()) {
       const names = side === 'A' ? b.sideA : b.sideB;
       const nation = nationOf(names);
       const kit = geos.kits[i];
@@ -482,10 +483,11 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
           const cav = sim.units.filter((u) => u.side === side && u.kind === 'cav' && (u.guest || null) === guest);
           const horseArcher = type === 'cav' && cav.length > 0 && cav.every((u) => u.horseArch);
           const field = fieldOf(battle), spec = figureSpec(guest ? kitFor(guest, battle.year, i, '', false, field) : kit, battle.year, type, who, { horseArcher, field });
-          out[key] = new SoldierSet(spec, counts[key], { capHi: isMobile ? 40 : 100, capMid: isMobile ? 180 : 420, skin: skinFor(armsOf(who)), north: northFor(armsOf(who)), motley: motleyFor(battle.year) * 0.5 });
+          const figs = await figureLevels(spec, [0, 1, 2], () => !gone()); if (!figs) return out;
+          out[key] = new SoldierSet(spec, counts[key], { figs, capHi: isMobile ? 40 : 100, capMid: isMobile ? 180 : 420, skin: skinFor(armsOf(who)), north: northFor(armsOf(who)), motley: motleyFor(battle.year) * 0.5 });
         }
       }
-    });
+    }
     const rnd = seeded(battle.id.length * 131 + battle.year * 7);
     for (const u of sim.units) for (const f of u.figs) {
       const set = out[f.mesh];
@@ -495,8 +497,28 @@ function Forces({ replay, battle, phase, heightFn, isMobile, labels }) {
       if (f.type === 'crew') f.tr.mask = (f.tr.mask & ~192) | (f.role === 'ram' || (f.role === 'shell' && f.tr.seed < 0.6) ? 64 : f.role === 'aid' && f.tr.seed < 0.45 && battle.year < 1890 ? 128 : 0); // his tool: rammer or shell, handspike, or bare hands
     }
     return out;
-  }, [sim, battle, counts, geos, isMobile]);
-  useEffect(() => () => Object.values(sets).forEach((st) => st.dispose()), [sets]);
+  })();
+  const dispose = () => { Object.values(geos).forEach((g) => g.dispose && g.dispose()); Object.values(sets).forEach((st) => st.dispose()); };
+  if (gone()) { dispose(); return null; }
+  return { guns, sim, geos, counts, sets, dispose };
+}
+
+function Forces(props) {
+  const { replay, battle, isMobile } = props, [army, setArmy] = useState(null);
+  useEffect(() => {
+    let gone = false, mine = null;
+    muster({ replay, battle, isMobile }, () => gone).then((a) => { mine = a; if (a && !gone) setArmy(a); }).catch((e) => console.warn('armies', e));
+    return () => { gone = true; setArmy(null); mine?.dispose(); };
+  }, [replay, battle, isMobile]);
+  return army ? <Fielded key={battle.id} {...props} {...army} /> : null;
+}
+
+function Fielded({ replay, battle, phase, heightFn, isMobile, labels, guns, sim, geos, counts, sets }) {
+  const { size } = useThree();
+  useEffect(() => () => silence(), []);
+  if (import.meta.env.DEV) window.__sim = sim;
+  const naval = battle.type === 'naval';
+  const waterY = (naval ? -0.002 : WATER) * R;
   const herds = useMemo(() => Object.fromEntries(['A', 'B'].filter((s) => counts['ele' + s]).map((s) => ['ele' + s, elephantMesh(counts['ele' + s], { level: isMobile ? 1 : 0, dye: (battle.id.length + (s === 'B')) % 4 })])), [counts, battle, isMobile]);
   useEffect(() => { Object.assign(meshRefs.current, herds); return () => Object.values(herds).forEach((m) => m.userData.dispose()); }, [herds]);
   // The fleets: each ship of its own class, livery and flag (shipyard.js, fleets.js), in its formation.

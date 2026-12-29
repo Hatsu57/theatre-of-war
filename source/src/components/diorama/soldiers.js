@@ -1,6 +1,7 @@
 // The replay's soldiers: period kit → procedural figure, the PBR soldier material (GPU-posed,
 // per-man variation, procedural cloth/mail/metal detail) and the instanced sets with two levels of
 // detail that the diorama fills every frame.
+import { breathe } from '../../utils/breathe.js';
 import * as THREE from 'three';
 import { Builder, M, col, HEAD_C, addBody, addHead, addHorse, addSkirt, torsoLayer, torsoSkin, useMeasuredBody } from './soldierBody.js';
 import { figureData, figureTextures } from './figureParts.js';
@@ -190,6 +191,12 @@ export function buildFigure(spec, lod) {
   seat(b.parts);
   bind(b.parts, rig, layout(spec.mounted));
   return b.build();
+}
+/** The figure at several levels of detail, one at a time, so that the page stays alive in between; null if no longer wanted. */
+export async function figureLevels(spec, lods, wanted = () => true) {
+  const out = [];
+  for (const l of lods) { await breathe(); if (!wanted()) { out.forEach((g) => g.dispose()); return null; } out.push(buildFigure(spec, l)); }
+  return out;
 }
 /** The unmerged parts, bound (for tests). */
 export function figureParts(spec, lod) { const b = dress(spec, lod); seat(b.parts); bind(b.parts, figureRig(spec), layout(spec.mounted)); return b.parts; }
@@ -611,7 +618,7 @@ let RENDERER = null;
  * apart share a pool of poses.
  */
 export class SoldierSet {
-  constructor(spec, count, { capHi = 140, capMid = 600, levels = null, ranges = null, shadowLevels = 9, skin, north, motley = 0, own = 1600, physics = 3, shared = SHARED } = {}) {
+  constructor(spec, count, { capHi = 140, capMid = 600, levels = null, ranges = null, shadowLevels = 9, skin, north, motley = 0, own = 1600, physics = 3, shared = SHARED, figs = null } = {}) {
     this.spec = spec;
     const mat = soldierMaterial({ mounted: spec.mounted, skin, north, motley, dyes: spec.dyes, hose: spec.hose, tailor: tailorOf(spec), shield: shieldPaint(spec) });
     this.mat = mat;
@@ -624,8 +631,8 @@ export class SoldierSet {
     if (ranges) { this.range2 = ranges.map((r) => r * r); this.maxRange2 = [...this.range2]; }
     const flush = (r) => { RENDERER = r; this.flush(r); };
     const geos = [];
-    for (const [lod, n] of lods) {
-      const geo = buildFigure(spec, lod); geos.push(geo);
+    for (const [i, [lod, n]] of lods.entries()) {
+      const geo = figs?.[i] || buildFigure(spec, lod); geos.push(geo);
       const mesh = new THREE.InstancedMesh(geo, mat.material, Math.max(1, n));
       mesh.customDepthMaterial = mat.depth;
       mesh.castShadow = true; mesh.receiveShadow = true;

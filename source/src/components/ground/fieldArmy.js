@@ -1,8 +1,9 @@
 // The armies of an open field in the ground view, at life size (the plan is made in fieldPlan.js): men hand to hand
 // in the middle, lines firing by ranks, archers, squadrons riding, guns with their crews, tanks, standards, smoke.
 // The men are the same as in the battle replays. Only what the eye can see is posed or drawn.
+import { breathe } from '../../utils/breathe.js';
 import * as THREE from 'three';
-import { SoldierSet, figureSpec, figureTraits, skinFor, northFor, motleyFor, FIG_SCALE, STYLE } from '../diorama/soldiers.js';
+import { SoldierSet, figureLevels, figureSpec, figureTraits, skinFor, northFor, motleyFor, FIG_SCALE, STYLE } from '../diorama/soldiers.js';
 import { kitFor, nationOf, contingentOf, armsOf } from '../diorama/kits.js';
 import { batteryOf, gunModel, detachment, GUN_S } from '../diorama/guns.js';
 import { tanksOf, tankModel } from '../diorama/tanks.js';
@@ -130,10 +131,11 @@ export function buildField(g, battle, { replay, isMobile, tier, time, classify, 
 
     const list = [...roster.values()].filter((r) => r.blocks.length), many = list.length > 6;
     for (const r of list) {
-      await new Promise((f) => setTimeout(f, 0)); if (gone) return null;
+      await breathe(); if (gone) return null;
       const spec = figureSpec(r.kit, year, r.kind, r.nation, { field, horseArcher: r.ha }), n = r.blocks.reduce((q, b) => q + b.men.length, 0);
       const caps = many ? (isMobile ? [2, 12, 60] : [10, 90, 480]) : isMobile ? [3, 24, 150] : [14, 130, 820];
-      const set = new SoldierSet(spec, n, { levels: [...caps.map((c, i) => [i, Math.min(c, n)]), [3, n]], ranges: RANGES.map((q) => q / SCALE), skin: skinFor(armsOf(r.nation)), north: northFor(armsOf(r.nation)), motley: motleyFor(year), shadowLevels: isMobile ? 0 : 3, own: Math.min(n - 1, 760), shared: 256 });
+      const figs = await figureLevels(spec, [0, 1, 2, 3], () => !gone); if (!figs) return null;
+      const set = new SoldierSet(spec, n, { figs, levels: [...caps.map((c, i) => [i, Math.min(c, n)]), [3, n]], ranges: RANGES.map((q) => q / SCALE), skin: skinFor(armsOf(r.nation)), north: northFor(armsOf(r.nation)), motley: motleyFor(year), shadowLevels: isMobile ? 0 : 3, own: Math.min(n - 1, 760), shared: 256 });
       set.nearFirst = 2; set.mat.material.userData.objRange = true; for (const o of set.objects) menGroup.add(o);
       set.blocks = [];
       for (const b of r.blocks) {

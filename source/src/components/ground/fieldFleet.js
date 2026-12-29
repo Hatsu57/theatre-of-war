@@ -1,7 +1,8 @@
 // A sea battle in the ground view: the two fleets at life size on a moving sea (ocean.js), each ship of its own class
 // and flag as in the replay, riding the waves, with broadsides, arrows, shell splashes and smoke.
+import { breathe } from '../../utils/breathe.js';
 import * as THREE from 'three';
-import { SoldierSet, figureSpec, figureTraits, skinFor, northFor, motleyFor, FIG_SCALE } from '../diorama/soldiers.js';
+import { SoldierSet, figureLevels, figureSpec, figureTraits, skinFor, northFor, motleyFor, FIG_SCALE } from '../diorama/soldiers.js';
 import { kitFor, nationOf, armsOf } from '../diorama/kits.js';
 import { ShipSet } from '../diorama/shipSet.js';
 import { fleetOf } from '../diorama/fleets.js';
@@ -75,11 +76,12 @@ export function buildFleet(g, battle, { replay, isMobile, tier, time, classify, 
     if (near) {
       const b0 = battle.belligerents || {}, names = { A: b0.sideA, B: b0.sideB };
       for (const [i, s] of ['A', 'B'].entries()) for (const kind of year < 1500 ? ['inf', 'arch'] : ['inf']) {
-        await new Promise((f) => setTimeout(f, 0)); if (gone) return null;
+        await breathe(); if (gone) return null;
         const nation = nationOf(names[s]), kit = kitFor(nation, year, i, (names[s] || []).join(' ').toLowerCase(), nationOf(b0.sideA) === nationOf(b0.sideB)), spec = figureSpec(kit, year, kind, nation), men = [];
         for (const q of list) if (q.side === s) (q.f.ship.berths || []).forEach(([x, y, z, a], j) => { if ((j % 3 === 1) !== (kind === 'arch') && year < 1500) return; const tr = figureTraits(rand, spec, null); tr.pool = kind === 'arch' ? 1 + (j % 5) : 0; tr.gx = tr.gz = 0; men.push({ q, x, y: y + 0.02, z, a: kind === 'arch' ? (z > 0 ? 0 : a * 0.3) : a * 0.5, tr, m: new THREE.Matrix4(), anim: [0, 0, 0, 0], act: [0, 99, tr.style, tr.seed], t0: (j % 5) * 1.3 + tr.seed * 0.8 }); });
         if (!men.length) continue; const n = men.length, caps = isMobile ? [3, 24, 120] : [12, 110, 600];
-        const S = new SoldierSet(spec, n, { levels: [...caps.map((c, i) => [i, Math.min(c, n)]), [3, n]], ranges: RANGES.map((q) => q / SCALE), skin: skinFor(armsOf(nation)), north: northFor(armsOf(nation)), motley: motleyFor(year), shadowLevels: isMobile ? 0 : 3, own: Math.max(1, Math.min(n - 1, 500)), shared: 64 });
+        const figs = await figureLevels(spec, [0, 1, 2, 3], () => !gone); if (!figs) return null;
+        const S = new SoldierSet(spec, n, { figs, levels: [...caps.map((c, i) => [i, Math.min(c, n)]), [3, n]], ranges: RANGES.map((q) => q / SCALE), skin: skinFor(armsOf(nation)), north: northFor(armsOf(nation)), motley: motleyFor(year), shadowLevels: isMobile ? 0 : 3, own: Math.max(1, Math.min(n - 1, 500)), shared: 64 });
         S.nearFirst = 2; S.mat.material.userData.objRange = true; for (const o of S.objects) crew.add(o); S.men = men; S.bow = kind === 'arch'; sets.push(S);
       }
     }
