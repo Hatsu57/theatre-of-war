@@ -1,9 +1,10 @@
 // Build config for a single self-contained HTML file (used by `npm run build:single`).
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import threePatch from './scripts/three-patch.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [threePatch(), react()],
   define: { __TOW_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC') },
   build: {
     outDir: 'dist-single',

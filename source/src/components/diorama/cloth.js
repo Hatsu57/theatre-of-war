@@ -96,6 +96,7 @@ void twTailor(int m, vec3 p, vec3 dx, vec3 dy) {
     tcSlope = vec2(dot(h, g1), dot(h, g2));
     tcHollow = mix(0.5, f.b, min(1.0, k * 1.15) * soft);
   }
+  #ifndef TW_LITE
   // yarn: a good millimetre to the thread, whole numbers of tiles round the body so that it joins
   float n = floor(size.x / (0.0125 * mix(0.7, 1.0, uTailor.w)) + 0.5), nv = n * size.y / size.x;
   vec2 t1 = vec2(ux * n, vx * nv), t2 = vec2(uy * n, vy * nv);
@@ -108,6 +109,7 @@ void twTailor(int m, vec3 p, vec3 dx, vec3 dy) {
   vec2 k1 = vec2(floor(n * 0.14) + 1.0, nv * 0.60), k2 = vec2(floor(n * 0.60) + 1.0, nv * 0.14);
   float slub = textureGrad(uWeave, vec2(u, v) * k1, vec2(ux, vx) * k1, vec2(uy, vy) * k1).a + textureGrad(uWeave, vec2(u, v) * k2 + 0.37, vec2(ux, vx) * k2, vec2(uy, vy) * k2).a - 1.0;
   tcTone = mix(0.5, w.a, 0.35 + 0.65 * thread) + slub * 0.55;
+  #endif
   // ---- edges ----
   float edge = 1.0; // distance from the nearest bound edge
   bool chest = !skirt && !sleeve && !leg;
@@ -126,6 +128,9 @@ void twTailor(int m, vec3 p, vec3 dx, vec3 dy) {
     } else { tcEdge = max(tcEdge, tcLine(slit, 0.0013, px)); edge = min(edge, slit); }
   }
   float wide = uTailor.x > 1.5 ? 0.0065 : 0.0085;
+  #ifdef TW_LITE
+  if (!leg) tcEdge = max(tcEdge, tcLine(edge - wide + 0.0012, 0.0006, px) * 0.6);
+  #else
   if (!leg && edge < 0.03) {
     float ed = edge - wide;
     tcStitch = max(tcStitch, tcLine(ed, 0.0004, px) * tcSewn(skirt || sleeve ? u * size.x : p.y + p.x, sew, px) * 0.8 * uTailor.w);
@@ -148,6 +153,7 @@ void twTailor(int m, vec3 p, vec3 dx, vec3 dy) {
     tcEdge = max(tcEdge, tcLine(o, 0.0007, px) * 0.8);
     tcStitch = max(tcStitch, tcLine(o + 0.0026, 0.0005, px) * tcSewn(abs(d.x) > abs(d.y) ? d.y : d.x, 0.0034, px));
   }
+  #endif
   // rubbed and dusty where cloth wears: elbows, knees, cuffs and the hem
   tcRub = sleeve ? max(exp(-pow((v - 0.54) / 0.11, 2.0)) * smoothstep(0.45, 0.2, abs(fract(u + 0.25) - 0.5)), smoothstep(0.03, 0.0, edge)) : leg ? exp(-pow((v - 0.46) / 0.09, 2.0)) * smoothstep(0.3, 0.1, abs(u - 0.5)) : skirt ? smoothstep(0.35, 0.0, hem) : smoothstep(0.02, 0.0, edge) * 0.7;
 }
@@ -168,6 +174,7 @@ vec3 twClothColour(vec3 c, int m, vec3 p) {
   float yarn = (tcTone - 0.5) * (m == 19 ? 0.08 : 0.24) * mix(0.6, 1.0, uTailor.w);
   c = c * (1.0 + yarn) + vec3(1.0, 0.92, 0.78) * max(yarn, 0.0) * 0.05;
   c *= 0.90 + 0.20 * tcYarn;
+  #ifndef TW_LITE
   if (tcPatch > 0.0) c = mix(c, mix(c * (0.62 + 0.3 * tcRand(seed * 71.0)), vec3(lum * 0.9 + 0.05) * vec3(1.08, 1.0, 0.82), 0.55), tcPatch);
   if (tcBand > 0.0) {
     // a tablet-woven band: small lozenges in two colours
@@ -176,6 +183,7 @@ vec3 twClothColour(vec3 c, int m, vec3 p) {
     float rhomb = (1.0 - smoothstep(0.86 - q, 0.86 + q, z)) * smoothstep(0.40 - q, 0.40 + q, z) + (1.0 - smoothstep(0.16 - q, 0.16 + q, z)), side = smoothstep(0.76 - q, 0.76 + q, w); // a lozenge with a kernel, between two plain edges
     c = mix(c, mix(b, a, mix(0.5, max(rhomb, side), fine)) * (0.80 + 0.35 * tcYarn), tcBand);
   }
+  #endif
   // sun on the shoulders, grime at the edges, dust worked into the hem
   c = mix(c, c * 1.12 + 0.012, smoothstep(0.79, 0.85, p.y) * (0.4 + 0.6 * wear));
   float rub = clamp(tcRub * (0.35 + 0.85 * wear) * (0.55 + 0.8 * mid), 0.0, 1.0);
@@ -183,7 +191,9 @@ vec3 twClothColour(vec3 c, int m, vec3 p) {
   c *= 1.0 - 0.16 * wear * smoothstep(0.52, 0.75, big * 0.6 + mid * 0.4); // stains
   c *= mix(0.66, 1.11, smoothstep(0.10, 0.90, tcHollow));   // the bottom of a fold is dark, its ridge is not
   c *= 1.0 - 0.62 * tcEdge;
+  #ifndef TW_LITE
   c = mix(c, c * 0.35 + vec3(0.26, 0.23, 0.17) * 0.65, tcStitch * 0.55);
+  #endif
   return c;
 }
 /** Bends the light on the cloth by its folds: real slopes, so they look the same from any distance. */

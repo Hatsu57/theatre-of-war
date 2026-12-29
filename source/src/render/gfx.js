@@ -6,6 +6,9 @@
 /** Height in pixels of the picture now being drawn (set by RenderPipeline.js), for shaders that must know how large a pixel is. */
 export const frameHeight = { value: 1080 };
 
+/** Set from the settings (gfxNumbers): lite leaves out of the shaders what shows only from a step or two away. */
+export const detail = { lite: false };
+
 export const LEVELS4 = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']];
 export const LEVELS5 = [['off', 'Off'], ...LEVELS4];
 
@@ -140,6 +143,7 @@ export const lvl = (v) => L[v] ?? 1;
 
 /** Numbers the scene builders use, derived from the settings. */
 export function gfxNumbers(g) {
+  detail.lite = lvl(g.texture) <= 0;
   const pick = (v, arr) => arr[Math.max(0, lvl(v) + 1)] ?? arr[arr.length - 1];
   return {
     // A host may cap texture size (the online phone version ships scans up to 1024 px only).

@@ -12,7 +12,9 @@
 import * as THREE from 'three';
 import { seaGlsl, seaUniforms, seaWaves } from './ocean.js';
 import { airGlsl } from '../../render/atmosphere.js';
+import { NOISE_GLSL, noiseTable } from '../../render/noise.js';
 import { VX } from './groundData.js';
+import { prewarm } from '../../render/prewarm.js';
 import { shadowVertPars, shadowVert, shadowFragPars, litUniforms } from './shadowGlsl.js';
 
 // ---------------------------------------------------------------- normal maps
@@ -139,6 +141,7 @@ export function nearGeometry(g, cx, cz, half, seg) {
 // ---------------------------------------------------------------- shaders
 const vert = /* glsl */ `
   uniform vec4 uNear;      // patch centre x, z, half size, sink (0 for the patch itself)
+  uniform float uPatch;    // 1: the dense patch itself
   #ifdef TINT
     uniform vec3 uTintBox;  // the square of ground painted into the tint map: centre x, z, half size
   #endif
@@ -151,12 +154,10 @@ const vert = /* glsl */ `
     vec4 worldPosition = modelMatrix * vec4(position, 1.0);
     #ifdef TINT
       worldPosition = vec4(uTintBox.x + position.x * uTintBox.z, 0.0, uTintBox.y + position.y * uTintBox.z, 1.0);
-    #elif !defined(NEAR_PATCH)
+    #else
       // Sink the coarse surface under the dense patch so the patch always wins the depth test.
       float dn = max(abs(worldPosition.x - uNear.x), abs(worldPosition.z - uNear.y));
-      worldPosition.y -= uNear.w * (1.0 - smoothstep(uNear.z * 0.9, uNear.z, dn));
-    #endif
-    #ifndef TINT
+      worldPosition.y -= uNear.w * (1.0 - smoothstep(uNear.z * 0.9, uNear.z, dn)) * (1.0 - uPatch);
       worldPosition.y -= 3.0 * (1.0 - smoothstep(-0.15, 0.35, worldPosition.y)); // the bed lies clear of the troughs of the waves
     #endif
     vWorld = worldPosition.xyz;
@@ -193,6 +194,7 @@ const lib = /* glsl */ `
   uniform float uDorm;     // dormant winter grass
   uniform float uFresh;    // grass in its growing season
   uniform vec4 uNear;
+  uniform float uPatch;
   uniform float uWaterQ;    // water quality 0..3 (wave octaves, depth colour, scattering)
   uniform float uWaterFx;   // water effects -1..3 (foam, glitter)
   uniform float uRefl;      // reflections -1..3 (none, sky colour, + sun, + sky along the ray)
@@ -203,8 +205,10 @@ const lib = /* glsl */ `
   uniform float uHist;      // 1: before the modern age, today's built-up ground is shown as farmland
   uniform float uAridK;    // 0..1 how arid the land is (field colours)
   uniform float uBare;     // 0..1 desert that was never ploughed: the picture's own colour, no fields
+  #ifdef TROD
   uniform sampler2D uTrodT; uniform vec4 uTrodBox; // where the armies stand: centre x, z, half size (0: none), turn
   float trodden(vec2 p) { if (uTrodBox.z <= 0.0) return 0.0; vec2 r = p - uTrodBox.xy; float c = cos(uTrodBox.w), s = sin(uTrodBox.w); vec2 q = vec2(r.x * c - r.y * s, r.x * s + r.y * c) / uTrodBox.z; return max(abs(q.x), abs(q.y)) < 1.0 ? textureLod(uTrodT, q * 0.5 + 0.5, 0.0).r : 0.0; }
+  #endif
   uniform vec4 uCamp;      // a great camp's trodden ground: centre x, z, inner and outer radius (0: none)
   varying vec3 vWorld;
   varying vec3 vVN;
@@ -212,23 +216,17 @@ const lib = /* glsl */ `
     uniform sampler2DArray tCol;
     uniform sampler2DArray tNH;
     uniform sampler2DArray tAR;
-    uniform vec3 uMean[6];
-    uniform float uTile;      // (unused: kept for older materials)
-    uniform float uLTile[6];  // metres of ground covered by one repeat of each scan
+    uniform vec4 uScan[6];    // each scan's mean colour, and the metres of ground covered by one repeat of it
     uniform float uPbrRange;  // photo-scanned detail fades out by this distance
     uniform float uPom;       // parallax steps (0 = normal mapping only, 1 = offset mapping)
     uniform float uPomDepth;  // relief depth in metres
   #endif
 
-  float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float vnoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash21(i), hash21(i + vec2(1, 0)), u.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), u.x), u.y);
-  }
+  ${NOISE_GLSL}
   float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.1; a *= 0.5; } return s; }
+  #ifdef CRATER
   // Shell-hole field in metres: overlapping bowls with thrown-up rims on a jittered 9 m grid.
-  vec2 crHash(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
+  vec2 crHash(vec2 p) { return textureLod(uNz, (floor(p) + 0.5) / 256.0, 0.0).xw; }
   float craterField(vec2 p) {
     float C = 9.0;
     vec2 g = floor(p / C);
@@ -245,6 +243,7 @@ const lib = /* glsl */ `
     }
     return h;
   }
+  #endif
 
   // Wind waves: one octave on Low, swell + chop + ripples on Ultra; flatter with distance.
   vec3 waterNormal(vec2 xz, float d, float amp0) {
@@ -325,15 +324,14 @@ const lib = /* glsl */ `
   vec2 inUv(vec2 xz) { return vec2((xz.x + uInHalf) / (2.0 * uInHalf), 1.0 - (xz.y + uInHalf) / (2.0 * uInHalf)); }
   float inK(vec2 xz) { float m = max(abs(xz.x), abs(xz.y)); return smoothstep(uInHalf, uInHalf * 0.93, m); }
 
-  vec3 rawSat(vec2 xz, float bias) {
-    vec3 c = texture2D(uOut, outUv(xz), bias).rgb;
-    float k = inK(xz);
-    if (k > 0.0) c = mix(c, bias > 0.5 ? texture2D(uIn, inUv(xz), bias).rgb : bicubic(uIn, inUv(xz), uInTex).rgb, k);
-    return c;
-  }
-  vec3 satColor(vec2 xz, float bias) { return grade(rawSat(xz, bias)); }
+  vec3 rawSat(vec2 xz) { return mix(texture2D(uOut, outUv(xz)).rgb, bicubic(uIn, inUv(xz), uInTex).rgb, inK(xz)); }
+  /** The same blurred by the smaller pictures, and unsmoothed. */
+  vec3 rawSatLow(vec2 xz, float bias) { return mix(texture2D(uOut, outUv(xz), bias).rgb, texture2D(uIn, inUv(xz), bias).rgb, inK(xz)); }
+  vec3 rawSatAt(vec2 xz) { return mix(textureLod(uOut, outUv(xz), 0.0).rgb, textureLod(uIn, inUv(xz), 0.0).rgb, inK(xz)); }
+  vec3 satColor(vec2 xz, float bias) { return grade(rawSat(xz)); }
   float gOwn = 0.0; // how far the ground's colour here is painted (fields, a camp) and not the picture's
   float gTown = 0.0; float gPave = 0.0; // share of street paving here
+  #ifdef TOWN
   // Cobbled street: rounded stones, each its own shade and tilt, earth in the joints and worn patches.
   vec3 cobbles(vec2 p, out vec2 tilt) {
     vec2 q = p / 0.27, c = floor(q); float d1 = 9.0, d2 = 9.0; vec2 id = c, off = vec2(0.0);
@@ -349,8 +347,10 @@ const lib = /* glsl */ `
     vec3 earth = mix(vec3(0.17, 0.135, 0.095), vec3(0.26, 0.21, 0.15), vnoise(p * 3.1));
     return mix(mix(earth * 0.75, stone, gap), earth, dirt * 0.8);
   }
+  #endif
   float gFw; // metres of ground per pixel, set at the top of main()
   float fineK(float size) { return 1.0 - smoothstep(size * 0.35, size * 0.9, gFw); }
+  #ifdef HIST
   // Open-field farmland: furlongs of long strips, each its own crop, with headlands and hedges between.
   // Sharp at any height: every pattern fades out before it gets smaller than a pixel.
   vec3 farmland(vec2 p, out float edge) {
@@ -386,8 +386,10 @@ const lib = /* glsl */ `
     col = mix(col, mix(vec3(0.30, 0.25, 0.165), vec3(0.075, 0.10, 0.038), bush * step(0.45, hash21(id + 8.0))), edge * 0.9);
     return col;
   }
+  #endif
   // The satellite picture is of today. Inside an old town the plan's own streets, yards and gardens are
   // painted; outside it, modern roofs and roads give way to farmland, and all open land gets field detail.
+  #ifdef BARE
   // Bare desert hills: broken ledges and gullies, from the shape of a crag down to its boulders.
   float crag(vec2 p) {
     float h = vnoise(p * 0.023) * 17.0 * fineK(36.0);
@@ -396,8 +398,11 @@ const lib = /* glsl */ `
     h += vnoise(mat2(-0.5, 0.866, -0.866, -0.5) * p * 0.71 + 2.0) * 0.95 * fineK(1.2);
     return h + vnoise(p * 2.3) * 0.26 * fineK(0.4);
   }
-  vec3 landCover(vec2 xz, vec3 c, float bias) {
-    if (uHist > 0.5) {
+  vec3 sandy(vec3 c, float t) { return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.12, 1.0, 0.84), c, 0.6) * 0.9 * mix(vec3(0.86, 0.85, 0.84), vec3(1.12, 1.11, 1.08), smoothstep(0.2, 0.62, t)); }
+  #endif
+  /** Lays fields, camp, woods and town over the picture: c its colour here, low the region's (blurred). */
+  void landCover(vec2 xz, inout vec3 c, inout vec3 low) {
+    #ifdef HIST
       vec3 s = mix(texture2D(uOut, outUv(xz), 1.0).rgb, texture2D(uIn, inUv(xz), 3.2).rgb, inK(xz));
       float hi = max(s.r, max(s.g, s.b)), lo = min(s.r, min(s.g, s.b)), l = dot(s, vec3(0.3, 0.55, 0.15));
       float grey = (1.0 - smoothstep(0.2, 0.42, (hi - lo) / max(hi, 0.01))) * smoothstep(0.035, 0.075, l);
@@ -407,54 +412,49 @@ const lib = /* glsl */ `
       float open = (1.0 - wood) * (1.0 - wat);
       // Where the picture is green (the grass is planted there too), the fields are greener.
       f = mix(f, mix(vec3(0.165, 0.185, 0.075), vec3(0.235, 0.225, 0.105), vnoise(xz * 0.05)) * (0.85 + 0.3 * vnoise(xz * 0.5)), 0.55 * smoothstep(-0.012, 0.012, s.g - s.r));
-      float camp = uCamp.w > 0.0 ? 1.0 - smoothstep(uCamp.z, uCamp.w, distance(xz, uCamp.xy) + 50.0 * (vnoise(xz * 0.03) - 0.5)) : 0.0;
-      if (camp > 0.0) { // thousands of feet and hooves: thin grass, bare earth where most have walked
+      float camp = 0.0;
+      #ifdef CAMP
+      { // thousands of feet and hooves: thin grass, bare earth where most have walked
+        camp = 1.0 - smoothstep(uCamp.z, uCamp.w, distance(xz, uCamp.xy) + 50.0 * (vnoise(xz * 0.03) - 0.5));
         float t = vnoise(xz * 0.045) * 0.55 + vnoise(xz * 0.21) * 0.3 + vnoise(xz * 0.9) * 0.15;
         vec3 trod = mix(vec3(0.158, 0.185, 0.078), vec3(0.232, 0.19, 0.118), smoothstep(0.4, 0.62, t)) * (0.88 + 0.24 * vnoise(xz * 2.3) * fineK(0.8));
         f = mix(f, trod, camp);
       }
+      #endif
       // Tiled roofs of today's suburbs count as built-up too, except in lands with red soil.
       grey = max(grey, smoothstep(1.10, 1.30, s.r / max(s.g, 0.01)) * 0.8 * (1.0 - uAridK));
       grey = max(grey, smoothstep(0.17, 0.26, l) * (1.0 - uAridK)); // bright roofs, quarries, worksites
       // Built-up now: farmland entirely. Open country: keep its colour, add the fields' pattern.
-      vec3 blend = mix(c, c * clamp(f / vec3(0.235, 0.21, 0.115), 0.6, 1.5), 0.5);
-      if (uBare > 0.0) { // sand sheets, gravel and dry runnels in the land's own colours
+      vec3 fk = clamp(f / vec3(0.235, 0.21, 0.115), 0.6, 1.5) * 0.5 + 0.5, b1 = c * fk, b2 = low * fk, f2 = f;
+      #ifdef BARE
+      { // sand sheets, gravel and dry runnels in the land's own colours
         float t = vnoise(xz * 0.011) * 0.4 + vnoise(xz * 0.047 + 3.0) * 0.3 * fineK(20.0) + vnoise(xz * 0.21) * 0.2 * fineK(4.5) + vnoise(xz * 0.9) * 0.1 * fineK(1.1);
         float bareK = uBare * (1.0 - smoothstep(-0.004, 0.012, s.g - s.r)); // the green oases keep their gardens
-        vec3 sand = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.12, 1.0, 0.84), c, 0.6) * 0.9 * mix(vec3(0.86, 0.85, 0.84), vec3(1.12, 1.11, 1.08), smoothstep(0.2, 0.62, t));
-        blend = mix(blend, sand, bareK); f = mix(f, sand, bareK * (1.0 - camp)); grey *= 1.0 - bareK;
+        vec3 s1 = sandy(c, t), s2 = sandy(low, t);
+        b1 = mix(b1, s1, bareK); b2 = mix(b2, s2, bareK); f = mix(f, s1, bareK * (1.0 - camp)); f2 = mix(f2, s2, bareK * (1.0 - camp)); grey *= 1.0 - bareK;
       }
-      gOwn = max(grey, camp * 0.92) * open;
-      c = mix(c, mix(blend, f, max(grey, camp * 0.92)), open);
+      #endif
+      float full = max(grey, camp * 0.92); gOwn = full * open;
       // Woods: crowns instead of a smear.
-      c *= mix(1.0, 0.62 + 0.76 * vnoise(xz * 0.16), wood * fineK(6.0) * (1.0 - wat));
-    }
-    if (uTownBox.w > 0.5) {
-      vec2 t = (xz - uTownBox.xy) / (2.0 * uTownBox.z) + 0.5;
-      if (t.x > 0.0 && t.y > 0.0 && t.x < 1.0 && t.y < 1.0) {
-        vec3 u = texture2D(uTown, t, bias).rgb;
-        float n = vnoise(xz * 0.35), n2 = vnoise(xz * 1.7);
-        vec3 pave = mix(vec3(0.255, 0.225, 0.18), vec3(0.34, 0.305, 0.25), n) * (0.86 + 0.28 * n2 * fineK(1.5));
-        vec3 yard = mix(vec3(0.225, 0.18, 0.125), vec3(0.30, 0.25, 0.175), n2) * (0.8 + 0.4 * n);
-        float gh = floor(u.b * 11.0) / 11.0, rowsG = sin(dot(xz, vec2(cos(gh * 40.0), sin(gh * 40.0))) * 2.6) * fineK(2.4);
-        vec3 garden = mix(mix(vec3(0.115, 0.155, 0.055), vec3(0.20, 0.215, 0.095), fract(gh * 7.3)), vec3(0.25, 0.195, 0.125), step(0.6, fract(gh * 5.1)) * 0.8) * (0.9 + 0.2 * rowsG) * (0.8 + 0.4 * n);
-        float total = max(u.r + u.g + u.b, 0.001);
-        gTown = (u.r + u.g) / total * smoothstep(0.15, 0.5, total);
-        gPave = u.r / total * smoothstep(0.15, 0.5, total);
-        c = mix(c, (pave * u.r + yard * u.g + garden * u.b) / total, smoothstep(0.15, 0.5, total));
-      }
-    }
-    return c;
+      float crown = mix(1.0, 0.62 + 0.76 * vnoise(xz * 0.16), wood * fineK(6.0) * (1.0 - wat));
+      c = mix(c, mix(b1, f, full), open) * crown; low = mix(low, mix(b2, f2, full), open) * crown;
+    #endif
+    #ifdef TOWN
+      vec2 t = (xz - uTownBox.xy) / (2.0 * uTownBox.z) + 0.5; vec2 edgeT = step(abs(t - 0.5), vec2(0.5));
+      vec3 u = texture2D(uTown, t).rgb * edgeT.x * edgeT.y;
+      float n = vnoise(xz * 0.35), n2 = vnoise(xz * 1.7);
+      vec3 pave = mix(vec3(0.255, 0.225, 0.18), vec3(0.34, 0.305, 0.25), n) * (0.86 + 0.28 * n2 * fineK(1.5));
+      vec3 yard = mix(vec3(0.225, 0.18, 0.125), vec3(0.30, 0.25, 0.175), n2) * (0.8 + 0.4 * n);
+      float gh = floor(u.b * 11.0) / 11.0, rowsG = sin(dot(xz, vec2(cos(gh * 40.0), sin(gh * 40.0))) * 2.6) * fineK(2.4);
+      vec3 garden = mix(mix(vec3(0.115, 0.155, 0.055), vec3(0.20, 0.215, 0.095), fract(gh * 7.3)), vec3(0.25, 0.195, 0.125), step(0.6, fract(gh * 5.1)) * 0.8) * (0.9 + 0.2 * rowsG) * (0.8 + 0.4 * n);
+      float total = max(u.r + u.g + u.b, 0.001), tk = smoothstep(0.15, 0.5, total);
+      gTown = (u.r + u.g) / total * tk; gPave = u.r / total * tk;
+      vec3 ct = (pave * u.r + yard * u.g + garden * u.b) / total; c = mix(c, ct, tk); low = mix(low, ct, tk);
+    #endif
   }
   vec3 mapNormal(vec2 xz) {
-    vec2 o = vec2((xz.x + uOutHalf) / (2.0 * uOutHalf), (xz.y + uOutHalf) / (2.0 * uOutHalf));
-    vec3 n = texture2D(uNOut, o).xyz * 2.0 - 1.0;
-    float k = inK(xz);
-    if (k > 0.0) {
-      vec2 i = vec2((xz.x + uInHalf) / (2.0 * uInHalf), (xz.y + uInHalf) / (2.0 * uInHalf));
-      n = mix(n, texture2D(uNIn, i).xyz * 2.0 - 1.0, k);
-    }
-    return normalize(n);
+    vec2 o = (xz + uOutHalf) / (2.0 * uOutHalf), i = (xz + uInHalf) / (2.0 * uInHalf);
+    return normalize(mix(texture2D(uNOut, o).xyz, texture2D(uNIn, i).xyz, inK(xz)) * 2.0 - 1.0);
   }
 
   #ifdef PBR
@@ -473,14 +473,8 @@ const lib = /* glsl */ `
     vec4 b = textureGrad(t, vec3(uv2, layer), R * gx * 0.43, R * gy * 0.43);
     return mix(a, b, m);
   }
-  void topTwo(float w[6], out int i1, out int i2) {
-    i1 = 0; i2 = 1;
-    if (w[1] > w[0]) { i1 = 1; i2 = 0; }
-    for (int i = 2; i < 6; i++) {
-      if (w[i] > w[i1]) { i2 = i1; i1 = i; }
-      else if (w[i] > w[i2]) { i2 = i; }
-    }
-  }
+  /** Keeps the two heaviest layers: (weight, number). */
+  void weigh(inout vec2 a, inout vec2 b, vec2 w) { if (w.x > a.x) { b = a; a = w; } else if (w.x > b.x) b = w; }
   #endif
 `;
 
@@ -527,16 +521,16 @@ const terrainFrag = /* glsl */ `
       gXZx = dFdx(xz); gXZy = dFdy(xz);
     #endif
     gFw = max(length(dFdx(xz)), length(dFdy(xz)));
-    vec3 rawC = rawSat(xz, 0.0);
-    vec3 satC = grade(rawC);
-    vec3 col = landCover(xz, satC, 0.0);
+    vec3 rawC = rawSat(xz);
+    vec3 satC = grade(rawC), col = satC, low = grade(rawSatLow(xz, 3.0)); // low: the regional colour, ~180 m
+    landCover(xz, col, low);
     float own = gOwn;
     float paveK = smoothstep(0.35, 0.6, gPave);
     vec3 N = mapNormal(xz);
-    #ifdef NEAR_PATCH
+    #ifndef TINT
       // Exact normals of the dense mesh (they include the small relief the normal map is too coarse for).
       float pd = max(abs(xz.x - uNear.x), abs(xz.y - uNear.y));
-      N = normalize(mix(normalize(vVN), N, smoothstep(uNear.z * 0.6, uNear.z * 0.95, pd)));
+      N = normalize(mix(N, normalize(vVN), uPatch * (1.0 - smoothstep(uNear.z * 0.6, uNear.z * 0.95, pd))));
     #endif
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float veg = smoothstep(-0.005, 0.03, col.g - max(col.r, col.b * 1.05));
@@ -545,27 +539,28 @@ const terrainFrag = /* glsl */ `
     float slope = 1.0 - N.y;
     // Shore band: how much water lies around this point (a few metres out).
     float shoreW = 0.0;
-    if (uShore >= 0.0 && d < 2500.0) {
-      float r = 4.0 + 3.0 * uShore;
-      float n = 0.0, wsum = 0.0;
-      for (int i = 0; i < 8; i++) {
-        if (float(i) >= 4.0 + 4.0 * step(2.0, uShore)) break;
-        float a = float(i) * 0.785398 + 0.4;
-        vec3 c2 = satColor(xz + vec2(cos(a), sin(a)) * r, 0.0);
-        float l2 = dot(c2, vec3(0.2126, 0.7152, 0.0722));
-        wsum += smoothstep(0.0, 0.025, c2.b - max(c2.r, c2.g) * 0.92) * (1.0 - smoothstep(0.07, 0.16, l2));
-        n += 1.0;
+    #if defined(SHORE) && !defined(TINT)
+    if (d < 2500.0) {
+      for (int i = 0; i < SHORE; i++) {
+        float a = float(i) * 6.28318 / float(SHORE) + 0.4;
+        vec3 c2 = grade(rawSatAt(xz + vec2(cos(a), sin(a)) * (4.0 + 3.0 * uShore)));
+        shoreW += smoothstep(0.0, 0.025, c2.b - max(c2.r, c2.g) * 0.92) * (1.0 - smoothstep(0.07, 0.16, dot(c2, vec3(0.2126, 0.7152, 0.0722))));
       }
-      shoreW = wsum / max(n, 1.0);
+      shoreW /= float(SHORE);
     }
+    #endif
 
-    float trod = trodden(xz + 1.1 * (vec2(vnoise(xz * 0.9), vnoise(xz * 0.9 + 9.0)) - 0.5)); trod *= smoothstep(0.1, 0.55, trod * 0.8 + 0.5 * vnoise(xz * 0.55 + 2.0)) * (1.0 - water);
-    float rk = uBare * smoothstep(0.018, 0.085, slope + 0.03 * (vnoise(xz * 0.02) - 0.5)) * (1.0 - water); // bare rock: every real slope of the desert
+    float trod = 0.0, rk = 0.0;
+    #ifdef TROD
+        trod = trodden(xz + 1.1 * (vec2(vnoise(xz * 0.9), vnoise(xz * 0.9 + 9.0)) - 0.5)); trod *= smoothstep(0.1, 0.55, trod * 0.8 + 0.5 * vnoise(xz * 0.55 + 2.0)) * (1.0 - water);
+    #endif
+    #ifdef BARE
+    rk = uBare * smoothstep(0.018, 0.085, slope + 0.03 * (vnoise(xz * 0.02) - 0.5)) * (1.0 - water); // bare rock: every real slope of the desert
+    #endif
 
     // ---- Close range: procedural materials coloured from the (blurred) imagery around them ----
     float near = 1.0 - smoothstep(60.0, 1500.0, d);
     if (near > 0.0) {
-      vec3 low = landCover(xz, satColor(xz, 3.0), 2.0);              // regional colour, ~180 m
       float lowL = max(dot(low, vec3(0.2126, 0.7152, 0.0722)), 0.02);
       float forest = smoothstep(0.11, 0.06, lowL) * veg;
       float n1 = fbm(xz * 0.045);                 // ~22 m swathes
@@ -577,10 +572,12 @@ const terrainFrag = /* glsl */ `
         float hi = max(sr.r, max(sr.g, sr.b)), lo = min(sr.r, min(sr.g, sr.b));
         float seen = smoothstep(-0.055, 0.0, sr.g - sr.r) * (1.0 - smoothstep(0.32, 0.42, hi) * (1.0 - smoothstep(0.03, 0.08, hi - lo)));
         float sown = smoothstep(-0.045, 0.012, col.g - col.r);
-        if (uBare > 0.0) { // desert: tufts of dry grass here and there, turf only where the picture is truly green
+        #ifdef BARE
+        { // desert: tufts of dry grass here and there, turf only where the picture is truly green
           float lush = smoothstep(-0.02, 0.02, sr.g - sr.r), tuft = 0.5 * smoothstep(0.6, 0.72, n2) * smoothstep(0.42, 0.6, n1);
           seen = mix(seen, max(lush, tuft), uBare); sown *= mix(1.0, lush, uBare);
         }
+        #endif
         sward = mix(max(seen * 0.9, sown), sown, own) * mix(0.35, 1.0, smoothstep(0.22, 0.46, n2 * 0.62 + n1 * 0.38));
         sward *= (1.0 - water) * (1.0 - paveK) * (1.0 - 0.7 * gTown) * (1.0 - smoothstep(0.28, 0.5, slope));
       }
@@ -618,34 +615,35 @@ const terrainFrag = /* glsl */ `
         float arid = smoothstep(0.17, 0.3, lowL) * smoothstep(-0.01, 0.04, low.r - low.g) * (1.0 - veg);
         arid = max(arid, gTown * (1.0 - veg));
         float rockW = max(smoothstep(0.3, 0.52, slope), rk * 0.9);
-        float wts[6];
-        wts[0] = veg * (1.0 - forest);                      // grass
-        wts[1] = (1.0 - veg) * (1.0 - arid) * (1.0 - uWet * 0.6); // soil
-        wts[2] = forest;                                    // forest litter
-        wts[3] = 0.0;                                       // rock (below)
-        wts[4] = arid;                                      // sand / arid ground
-        wts[5] = (1.0 - veg * 0.6) * uWet * 0.8;            // mud
-        for (int i = 0; i < 6; i++) wts[i] *= (1.0 - rockW);
-        wts[3] = rockW;
-        int i1, i2; topTwo(wts, i1, i2);
-        float w1 = wts[i1], w2 = wts[i2];
-        float l1 = float(i1), l2 = float(i2);
+        float rest = 1.0 - rockW;
+        vec2 h1 = vec2(veg * (1.0 - forest) * rest, 0.0), h2 = vec2(-1.0, 1.0);      // grass
+        weigh(h1, h2, vec2((1.0 - veg) * (1.0 - arid) * (1.0 - uWet * 0.6) * rest, 1.0)); // soil
+        weigh(h1, h2, vec2(forest * rest, 2.0));                                     // forest litter
+        weigh(h1, h2, vec2(rockW, 3.0));                                             // rock
+        weigh(h1, h2, vec2(arid * rest, 4.0));                                       // sand / arid ground
+        weigh(h1, h2, vec2((1.0 - veg * 0.6) * uWet * 0.8 * rest, 5.0));             // mud
+        float w1 = h1.x, w2 = h2.x, l1 = h1.y, l2 = h2.y;
+        vec4 q1 = uScan[int(l1 + 0.5)], q2 = uScan[int(l2 + 0.5)];
         vec2 pxz = xz;
-        float tl1 = uLTile[i1], tl2 = uLTile[i2];
+        float tl1 = q1.w, tl2 = q2.w;
         float m = smoothstep(0.35, 0.65, vnoise(xz * 0.11));
         // World-aligned tangent frame: u runs east (+x), the image's up runs north (-z).
         vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x);
         vec3 B = normalize(cross(T, N));
         vec3 Vw = normalize(cameraPosition - vWorld);
-        if (uPom > 0.5 && d < uPbrRange * 0.25) {
+        #ifdef POM
+        if (d < uPbrRange * 0.25) {
           vec3 Vt = vec3(dot(Vw, T), -dot(Vw, B), dot(Vw, N));
           float depthUv = uPomDepth / tl1;
           vec2 uv = pxz / tl1;
           vec2 dir = Vt.xy / max(Vt.z, 0.15) * depthUv;
-          if (uPom < 1.5) {
+          #if POM == 1
+          {
             float h = layerTex(tNH, uv * tl1, l1, m, tl1).b;
             uv -= dir * (h - 0.5);
-          } else {
+          }
+          #else
+          {
             // Fewer steps with distance: the relief shrinks on screen, so 20 steps are only needed close up.
             float steps = max(4.0, floor(uPom * (1.0 - smoothstep(4.0, uPbrRange * 0.25, d)) + 0.5));
             float stepH = 1.0 / steps;
@@ -653,7 +651,7 @@ const terrainFrag = /* glsl */ `
             float layerH = 1.0;
             vec2 cuv = uv;
             float hh = layerTex(tNH, cuv * tl1, l1, m, tl1).b;
-            for (int s = 0; s < 32; s++) {
+            for (int s = 0; s < 20; s++) {
               if (float(s) >= steps || hh >= layerH) break;
               cuv -= dUv; layerH -= stepH;
               hh = layerTex(tNH, cuv * tl1, l1, m, tl1).b;
@@ -664,8 +662,10 @@ const terrainFrag = /* glsl */ `
             float wgt = after / (after - before + 1e-5);
             uv = mix(cuv, puv, clamp(wgt, 0.0, 1.0));
           }
+          #endif
           pxz = uv * tl1;
         }
+        #endif
         vec4 c1 = layerTex(tCol, pxz, l1, m, tl1), c2 = layerTex(tCol, pxz, l2, m, tl2);
         vec4 n1 = layerTex(tNH, pxz, l1, m, tl1), n2 = layerTex(tNH, pxz, l2, m, tl2);
         vec4 a1 = layerTex(tAR, pxz, l1, m, tl1), a2 = layerTex(tAR, pxz, l2, m, tl2);
@@ -675,10 +675,12 @@ const terrainFrag = /* glsl */ `
         float b1 = max(ha - ma, 0.0), b2 = max(hb - ma, 0.0);
         float t2 = b2 / max(b1 + b2, 1e-4);
         vec3 alb = mix(c1.rgb, c2.rgb, t2);
-        vec3 mean = mix(uMean[i1], uMean[i2], t2);
+        vec3 mean = mix(q1.rgb, q2.rgb, t2);
         vec2 nxy = mix(n1.rg, n2.rg, t2) * 2.0 - 1.0;
+        #ifdef BARE
         if (rk > 0.0) { float la = dot(alb, vec3(0.2126, 0.7152, 0.0722)), lm = dot(mean, vec3(0.2126, 0.7152, 0.0722)); alb = mix(alb, la * vec3(1.14, 0.99, 0.84), rk * 0.9); mean = mix(mean, lm * vec3(1.14, 0.99, 0.84), rk * 0.9); } // no moss in the desert
-        if (uBare > 0.0) { float flatK = uBare * (1.0 - 0.6 * rk) * smoothstep(12.0, 70.0, d); alb = mix(alb, mean, flatK * 0.85); nxy *= 1.0 - flatK * 0.9; } // no pattern of the sand scan far off
+        { float flatK = uBare * (1.0 - 0.6 * rk) * smoothstep(12.0, 70.0, d); alb = mix(alb, mean, flatK * 0.85); nxy *= 1.0 - flatK * 0.9; } // no pattern of the sand scan far off
+        #endif
         float aoP = mix(a1.r, a2.r, t2), rough = mix(a1.g, a2.g, t2);
         // Keep the regional colour of the satellite image; the scan supplies the detail.
         // Overall brightness follows the imagery (so near and far agree); hue follows it halfway,
@@ -697,12 +699,14 @@ const terrainFrag = /* glsl */ `
         #endif
       }
       #endif
+      #ifdef TOWN
       if (paveK > 0.0 && d < 170.0) {
         vec2 tl; vec3 cb = cobbles(xz, tl);
         float ck = paveK * (1.0 - smoothstep(60.0, 170.0, d)) * fineK(0.6);
         col = mix(col, cb, ck);
         N = normalize(N + vec3(tl.x, 0.0, tl.y) * ck);
       }
+      #endif
       // Small bumps from the same noise.
       float fine = (1.0 - smoothstep(5.0, 160.0, d)) * (1.0 - kp);
       if (fine > 0.0) {
@@ -713,6 +717,7 @@ const terrainFrag = /* glsl */ `
         N = normalize(N + vec3(h0 - hx, 0.0, h0 - hz) * 0.9 * fine * (1.0 - water));
       }
     }
+    #ifdef BARE
     if (rk > 0.001) {
       float e = max(0.35, gFw * 0.8), h0 = crag(xz); vec2 cg = vec2(crag(xz + vec2(e, 0.0)) - h0, crag(xz + vec2(0.0, e)) - h0) / e;
       float cl = dot(col, vec3(0.2126, 0.7152, 0.0722)), rel = smoothstep(0.22, 0.75, vnoise(xz * 0.03 + 5.0) * 0.3 + vnoise(xz * 0.11) * 0.28 * fineK(8.0) + vnoise(xz * 0.43 + 2.0) * 0.24 * fineK(2.0) + vnoise(xz * 1.6) * 0.18 * fineK(0.6) + 0.12), ledge = vnoise(vec2(vWorld.y * 0.22 + 3.0 * vnoise(xz * 0.018), 1.7));
@@ -720,12 +725,14 @@ const terrainFrag = /* glsl */ `
       stone = mix(stone, col * 0.92, (1.0 - smoothstep(0.35, 0.62, rel)) * 0.35 * (1.0 - smoothstep(0.08, 0.2, slope)));  // sand lying in the gullies
       col = mix(col, stone, rk); N = normalize(N + vec3(-cg.x, 0.0, -cg.y) * 0.75 * rk); pbrRough = mix(pbrRough, 0.95, rk);
     }
+    #endif
     // Living turf is leaf green, where the picture from space shows it brown-olive.
     { float gl = dot(col, vec3(0.2126, 0.7152, 0.0722)), gk = max(sward, 0.7 * veg * near) * (1.0 - uDry * 0.75) * (1.0 - uDorm) * (1.0 - uBare) * (1.0 - water); col = mix(col, gl * vec3(0.74, 1.13, 0.37) * 1.12, gk * (0.4 + 0.25 * uFresh)); }
     float dormG = uDorm * smoothstep(-0.012, 0.02, col.g - max(col.r * 0.92, col.b)) * (1.0 - water);
     col = mix(col, dot(col, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.32, 1.06, 0.52), dormG * 0.62);
     col = mix(col, vec3(0.8, 0.83, 0.88), uSnow * smoothstep(0.55, 0.85, N.y) * (1.0 - water));
-    if (uCrater > 0.0 && d < 900.0 && water < 0.5) {
+    #ifdef CRATER
+    if (d < 900.0 && water < 0.5) {
       // Churned battlefield: shell holes with mud in the bowls (standing water where it is wet).
       float fk = 1.0 - smoothstep(400.0, 900.0, d);
       float c0 = craterField(xz);
@@ -737,10 +744,13 @@ const terrainFrag = /* glsl */ `
       col = mix(col, mud, fk * clamp(bowl * (0.75 + 0.25 * vnoise(xz * 2.0)) + churn * uCrater * (1.0 - uSnow * 0.7), 0.0, 1.0));
       if (uWet > 0.5 && c0 < -1.0) { col = mix(col, vec3(0.05, 0.06, 0.06), 0.8 * fk); pbrRough = mix(pbrRough, 0.08, fk); }
     }
+    #endif
+    #ifdef TROD
     if (trod > 0.01 && d < 700.0) { // earth beaten bare by thousands of feet: darker, with prints and scuffs
       float cl = dot(col, vec3(0.2126, 0.7152, 0.0722)); vec3 earth = cl * mix(vec3(1.32, 0.98, 0.66), vec3(1.16, 1.0, 0.8), uAridK); col = mix(col, mix(earth * 0.82, mix(col, earth, 0.25) * 0.9, max(uAridK, uBare)), trod * 0.72 * (1.0 - uSnow * 0.6)); // dry ground is only scuffed
       float pk = trod * (1.0 - smoothstep(6.0, 55.0, d)); if (pk > 0.01) { vec2 q = xz * 3.1; float h0 = vnoise(q) + 0.5 * vnoise(q * 2.3), hx = vnoise(q + vec2(0.3, 0.0)) + 0.5 * vnoise((q + vec2(0.3, 0.0)) * 2.3), hz = vnoise(q + vec2(0.0, 0.3)) + 0.5 * vnoise((q + vec2(0.0, 0.3)) * 2.3); N = normalize(N + vec3(h0 - hx, 0.0, h0 - hz) * 0.75 * pk); col *= 1.0 - 0.28 * pk * (1.0 - smoothstep(0.35, 0.75, h0)); }
     }
+    #endif
     // Wet ground at the waterline: darker and glossier.
     float wetB = smoothstep(0.15, 0.7, shoreW) * (1.0 - water) * (1.0 - uSnow);
     col *= 1.0 - 0.3 * wetB;
@@ -880,20 +890,21 @@ export function terrainMaterials({ g, tIn, tOut, nIn, nOut, atmo, time, nearHalf
     uInHalf: { value: g.hiHalf }, uOutHalf: { value: g.hoHalf },
     uSun: { value: atmo.sun.clone() }, uSunCol: { value: new THREE.Color(atmo.sunColor).multiplyScalar(atmo.sunIntensity / 2.3) },
     uSunI: { value: atmo.sunIntensity }, uSky: { value: new THREE.Color(atmo.haze) },
+    uNz: { value: noiseTable() },
     uTime: time, uSnow: { value: atmo.snow }, uWet: { value: atmo.wet }, uDry: { value: atmo.dry }, uDorm: { value: atmo.dormant || 0 }, uFresh: { value: atmo.fresh || 0 },
     uNear: { value: new THREE.Vector4(0, 0, nearHalf, 0) },
     uWaterQ: { value: 2 }, uWaterFx: { value: 2 }, uRefl: { value: 2 }, uShore: { value: 2 }, uCrater: { value: atmo.crater || 0 },
     uCut: { value: [new THREE.Vector4()] }, uCutI: { value: [new THREE.Vector4()] }, uCutBox: { value: new THREE.Vector4() },
     uTrodT: { value: null }, uTrodBox: { value: new THREE.Vector4() }, uTown: { value: null }, uTownBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uHist: { value: atmo.modern ? 0 : 1 }, uAridK: { value: Math.max(atmo.dry || 0, atmo.bare || 0) }, uBare: { value: atmo.bare || 0 }, uCamp: { value: new THREE.Vector4(0, 0, 0, 0) },
     tCol: { value: null }, tNH: { value: null }, tAR: { value: null },
-    uMean: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0.1, 0.1, 0.1)) },
-    uTile: { value: 2.5 }, uLTile: { value: [2.5, 2, 3, 50, 1.5, 2.25] }, uPbrRange: { value: 320 }, uPom: { value: 0 }, uPomDepth: { value: 0.05 },
+    uScan: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0.1, 0.1, 0.1, 2.5)) }, uPbrRange: { value: 1e-3 }, uPom: { value: 0 }, uPomDepth: { value: 0.05 },
   };
-  const make = (frag, defines) => new THREE.ShaderMaterial({
-    vertexShader: vert, fragmentShader: frag, uniforms: litUniforms(u), defines, lights: true, fog: true,
+  // The dense patch and the rest of the ground are drawn by one and the same shader (uPatch tells them apart), and
+  // only with the parts that this battlefield needs (see features): it is by far the largest one to build.
+  const make = (patch) => new THREE.ShaderMaterial({
+    vertexShader: vert, fragmentShader: terrainFrag, uniforms: litUniforms({ ...u, uPatch: { value: patch } }), defines: { PBR: '' }, lights: true, fog: true,
   });
-  const coarse = make(terrainFrag, {});
-  const near = make(terrainFrag, { NEAR_PATCH: '' });
+  const coarse = make(0), near = make(1);
   const waves = seaWaves(atmo.wind ?? 0.3, 0.6 + (atmo.month || 6) * 0.9, openSea(g)), sky = atmo.sky.mat.uniforms, blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
   g.sea = { waves, foam: { value: blank }, box: { value: new THREE.Vector4(0, 0, 1, 0) } };
   const sea = new THREE.ShaderMaterial({ vertexShader: seaVert, fragmentShader: seaFrag, uniforms: litUniforms({ ...u, ...seaUniforms(waves), uAir: sky.uAir, uCloudA: sky.uA, uHas: sky.uHas, uGlint: { value: atmo.overcast ? 0.03 : 1 }, // no sun glitter under a closed sky
@@ -907,7 +918,7 @@ export function terrainMaterials({ g, tIn, tOut, nIn, nOut, atmo, time, nearHalf
  */
 export function groundTint(mats, half, size = 512) {
   const box = { value: new THREE.Vector3(0, 0, half) }, map = { value: null }, on = { value: 0 };
-  const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: terrainFrag, uniforms: litUniforms({ ...mats.u, uTintBox: box }), defines: { TINT: '' }, lights: true, fog: true, depthTest: false, depthWrite: false });
+  const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: terrainFrag, uniforms: litUniforms({ ...mats.u, uTintBox: box, uPatch: { value: 0 } }), defines: { TINT: '' }, lights: true, fog: true, depthTest: false, depthWrite: false });
   mat.uniforms.uNear = { value: new THREE.Vector4() };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); scene.add(quad);
@@ -917,13 +928,13 @@ export function groundTint(mats, half, size = 512) {
   return {
     box, map, on,
     update(gl, x, z, t) {
-      const D = mats.near.defines, k = `${'PBR' in D}|${D.CUTS || 0}|${mats.u.uTown.value?.uuid || ''}|${mats.u.uCamp.value.w}|${mats.u.uTrodBox.value.z}`;
+      const D = mats.near.defines, k = JSON.stringify(D);
       if (k !== key && !busy) { // the ground's shader has changed: compile ours in the background first
         key = k; ready = false; busy = true;
-        for (const n of ['PBR', 'CUTS']) if (n in D) mat.defines[n] = D[n]; else delete mat.defines[n];
+        mat.defines = { ...D, TINT: '' }; delete mat.defines.POM; delete mat.defines.SHORE;
         mat.needsUpdate = true;
         const done = () => { busy = false; ready = true; at = -1e9; n = 0; };
-        if (gl.compileAsync) gl.compileAsync(scene, cam).then(done, () => { busy = false; }); else done();
+        prewarm(gl, scene, cam).then(done, () => { busy = false; });
       }
       const step = (2 * half) / size * 16, cx = Math.round(x / step) * step, cz = Math.round(z / step) * step;
       if (dead || !ready || (on.value && Math.hypot(cx - box.value.x, cz - box.value.y) < step * 0.9 && t - at < (n < 10 ? 1.5 : 1e9))) return;
@@ -945,7 +956,21 @@ export function setCuts(mats, cuts) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const { seg: [a, b, c, d], hi } of cuts) { x0 = Math.min(x0, a - hi, c - hi); x1 = Math.max(x1, a + hi, c + hi); z0 = Math.min(z0, b - hi, d - hi); z1 = Math.max(z1, b + hi, d + hi); }
     u.uCutBox.value.set((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2);
   }
-  for (const m of [mats.coarse, mats.near]) if ((m.defines.CUTS || 0) !== n) { if (n) m.defines.CUTS = n; else delete m.defines.CUTS; m.needsUpdate = true; }
+  define(mats, { CUTS: n || null });
+}
+
+/** Sets or takes out (null) parts of the ground's shader. */
+function define(mats, d) {
+  for (const m of [mats.coarse, mats.near]) {
+    let changed = false;
+    for (const [k, v] of Object.entries(d)) { if ((m.defines[k] ?? null) === v) continue; if (v === null) delete m.defines[k]; else m.defines[k] = v; changed = true; }
+    if (changed) m.needsUpdate = true;
+  }
+}
+/** Which parts the ground of this battlefield is made of: called once the scene knows its town, camp and armies. */
+export function features(mats) {
+  const { u } = mats, on = (x) => (x ? '' : null);
+  define(mats, { HIST: on(u.uHist.value > 0.5), BARE: on(u.uBare.value > 0), CRATER: on(u.uCrater.value > 0), TOWN: on(u.uTownBox.value.w > 0.5), CAMP: on(u.uCamp.value.w > 0), TROD: on(u.uTrodT.value && u.uTrodBox.value.z > 0) });
 }
 
 /**
@@ -954,20 +979,13 @@ export function setCuts(mats, cuts) {
  */
 export function applyPbr(mats, set, q) {
   const { u } = mats;
-  const on = !!set;
-  if (on) {
-    u.tCol.value = set.col; u.tNH.value = set.nh; u.tAR.value = set.ar;
-    set.means.forEach((m, i) => u.uMean.value[i].copy(m));
-    u.uLTile.value = set.tiles;
-    u.uPbrRange.value = [180, 260, 340, 460][Math.max(0, q.textureLevel ?? 2)];
-    u.uPom.value = [0, 0, 1, 10, 20][q.displacement + 1];
-    u.uPomDepth.value = 0.05;
-  }
-  for (const m of [mats.coarse, mats.near]) {
-    const has = 'PBR' in m.defines;
-    if (on && !has) { m.defines.PBR = ''; m.needsUpdate = true; }
-    if (!on && has) { delete m.defines.PBR; m.needsUpdate = true; }
-  }
+  define(mats, { POM: q.displacement < 1 ? null : q.displacement === 1 ? 1 : 2 });
+  if (!set) { u.uPbrRange.value = 1e-3; return; } // the scans are not here yet (or switched off)
+  u.tCol.value = set.col; u.tNH.value = set.nh; u.tAR.value = set.ar;
+  set.means.forEach((m, i) => u.uScan.value[i].set(m.x, m.y, m.z, set.tiles[i]));
+  u.uPbrRange.value = [180, 260, 340, 460][Math.max(0, q.textureLevel ?? 2)];
+  u.uPom.value = [0, 0, 1, 10, 20][q.displacement + 1];
+  u.uPomDepth.value = 0.05;
 }
 
 /** Water, reflection and shore settings (gfxNumbers levels). */
@@ -977,4 +995,5 @@ export function applyWater(mats, q) {
   u.uWaterFx.value = q.waterFx;
   u.uRefl.value = q.reflections;
   u.uShore.value = q.shores;
+  define(mats, { SHORE: q.shores < 0 ? null : q.shores >= 2 ? 8 : 4 });
 }

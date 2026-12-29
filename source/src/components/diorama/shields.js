@@ -106,7 +106,30 @@ export function shieldPaint({ shield: sh, nation: n, year: y }) {
   else if (f.round && y < 1200) k = NORTH;
   return { form: new THREE.Vector4(k, f.hw, f.hh, f.mid), second: new THREE.Vector3(...second), rim: new THREE.Vector4(...(isBrass(sh.rim) ? BRASS : LEATHER), f.boss ? 0.05 * (sh.shape === 'targe' ? 0.72 : 1) : 0) };
 }
-export const shieldUniforms = (p) => ({ uShield: { value: p ? p.form : new THREE.Vector4() }, uShB: { value: p ? p.second : new THREE.Vector3() }, uShRim: { value: p ? p.rim : new THREE.Vector4() } });
+let paint = null;
+/** The designs, each in a field 2.2 x 4 half widths large: how much of a point is in the second colour. */
+function paintTexture() {
+  if (paint) return paint;
+  const W = 144, H = 256, D = new Uint8Array(W * 10 * H * 2), E = 1.5 / 64, abs = Math.abs, hyp = Math.hypot, ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const on = (d) => ss(-E, E, d), xor = (a, b) => a + b - 2 * a * b, fr = (x) => x - Math.floor(x);
+  const legion = (x, y) => { // the thunderbolt and wings of the legions
+    const u = abs(x), v = abs(y); let s = on(0.045 - u) * on(v - 0.24) * on(0.80 - v); s = Math.max(s, on((0.94 - v) * 0.75 - u) * on(v - 0.78));
+    const dx = u * 0.62 + v * 0.785, dy = u * 0.785 - v * 0.62, z = abs(fr(dx * 3.2 + 0.1) - 0.5) * 0.16 - 0.04; s = Math.max(s, on(0.035 - abs(dy - z)) * on(dx - 0.30) * on(0.92 - dx), on((1.05 - dx) * 0.55 - abs(dy)) * on(dx - 0.90));
+    const w1 = 1 - hyp((u - 0.02) / 0.84, (v - 1.02) / 0.50), w2 = hyp(u / 0.74, (v - 1.16) / 0.46) - 1, fe = abs(fr(Math.atan2(u, 1.25 - v) * 6.5) - 0.5);
+    return Math.max(s, on(Math.min(w1, w2)) * on(fe - 0.07) * on(u - 0.07));
+  };
+  const halves = (x) => on(x), quarters = (x, y) => xor(on(x), on(y));
+  const F = { 1: legion, 2: (x, y, r, a) => Math.max(on(0.34 - r), on(r - 0.60) * on(0.68 - r), on(r - 0.88) + on(r - 0.40) * on(0.56 - r) * on(Math.cos(a * 8) - 0.35)), 4: quarters, 5: (x, y, r, a) => on(Math.sin(a * 3 + r * 3.4) * r), 6: halves,
+    7: (x, y) => on(0.16 - Math.min(abs(x), abs(y))), 18: (x, y) => on(0.125 - Math.min(abs(x), abs(y))),
+    8: (x, y, r, a) => Math.max(on(0.085 - abs(Math.sin(a * 2 + 1.1 * Math.sin(r * 3.2) + 0.785)) * r * 0.5) * on(0.92 - r), on(0.17 - r)), // arms that twist like those of the Tapestry
+    9: (x, y, r, a) => { const n = Math.floor(a / 1.0472 + 0.5) * 1.0472; return Math.max(on(0.13 - hyp(x - 0.6 * Math.cos(n), y - 0.6 * Math.sin(n))), on(0.05 - abs(r - 0.88))); },
+    10: halves, 11: (x, y) => on(0.27 - abs(y)), 12: (x, y) => on(0.17 - abs(y + abs(x) * 0.8 - 0.28)), 13: (x, y) => on(0.20 - abs(x * 0.707 + y * 0.707)), 14: quarters, 15: (x) => on(0.27 - abs(x)), 16: (x, y) => on(Math.sin(y * 7 + 0.4)), 17: (x, y) => on(y - 0.42),
+    19: (x, y, r) => on(0.045 - abs(r - 0.70)) + on(0.03 - abs(r - 0.92)) }; // rings tooled into the hide
+  for (const [k, f] of Object.entries(F)) { const ox = (k % 10) * W, oy = Math.floor(k / 10) * H; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = ((i + 0.5) / W * 2 - 1) * 1.1, y = ((j + 0.5) / H * 2 - 1) * 2; D[(oy + j) * W * 10 + ox + i] = Math.max(0, Math.min(1, f(x, y, hyp(x, y), Math.atan2(y, x)))) * 255; } }
+  paint = new THREE.DataTexture(D, W * 10, H * 2, THREE.RedFormat); paint.magFilter = THREE.LinearFilter; paint.minFilter = THREE.LinearMipmapLinearFilter; paint.generateMipmaps = true; paint.unpackAlignment = 1; paint.needsUpdate = true;
+  return paint;
+}
+export const shieldUniforms = (p) => ({ uShPaint: { value: p ? paintTexture() : null }, uShield: { value: p ? p.form : new THREE.Vector4() }, uShB: { value: p ? p.second : new THREE.Vector3() }, uShRim: { value: p ? p.rim : new THREE.Vector4() } });
 
 const PAINTS = ['#8a2a22', '#1f1c1a', '#b98f34', '#cfc6ae', '#2f5a3a', '#2c4768'], HIDES = ['#7a5a38', '#9c7a4a', '#56381f', '#bfae86', '#6e2a20', '#3b2a1e'];
 const list = (name, a) => `const vec3 ${name}[6] = vec3[6](${a.map((h) => `vec3(${col(h).map((v) => v.toFixed(4)).join(', ')})`).join(', ')});\n`;
@@ -138,39 +161,14 @@ export const SHIELD_FRAG = /* glsl */ `
 uniform vec4 uShield;
 uniform vec4 uShRim;
 float tsE = 0.01; // size of a pixel in half widths (set once: no derivatives inside the branches below)
-float tsOn(float d) { return smoothstep(-tsE, tsE, d); } // 1 inside a painted shape, softened over a pixel
-float tsXor(float a, float b) { return a + b - 2.0 * a * b; }
-/** Share of the second colour. p: from the middle of the shield, in half widths; k: the design. */
+uniform sampler2D uShPaint;
+/** Share of the second colour, from the painted designs. p: from the middle of the shield, in half widths; q: in halves of its own size; k: the design. */
 float tsDesign(vec2 p, vec2 q, float k) {
-  float r = length(p), a = atan(p.y, p.x);
   if (k < 0.5 || k > 2.5 && k < 3.5) return 0.0;
-  if (k < 1.5) { // the thunderbolt and wings of the legions
-    vec2 u = abs(q); float s = 0.0;
-    s = max(s, tsOn(0.045 - u.x) * tsOn(u.y - 0.24) * tsOn(0.80 - u.y));
-    s = max(s, tsOn((0.94 - u.y) * 0.75 - u.x) * tsOn(u.y - 0.78));
-    vec2 d = vec2(dot(u, vec2(0.62, 0.785)), dot(u, vec2(0.785, -0.62))); float z = abs(fract(d.x * 3.2 + 0.1) - 0.5) * 0.16 - 0.04;
-    s = max(s, tsOn(0.035 - abs(d.y - z)) * tsOn(d.x - 0.30) * tsOn(0.92 - d.x));
-    s = max(s, tsOn((1.05 - d.x) * 0.55 - abs(d.y)) * tsOn(d.x - 0.90));
-    float w1 = 1.0 - length((u - vec2(0.02, 1.02)) / vec2(0.84, 0.50)), w2 = length((u - vec2(0.0, 1.16)) / vec2(0.74, 0.46)) - 1.0, fe = abs(fract(atan(u.x, 1.25 - u.y) * 6.5) - 0.5);
-    return max(s, tsOn(min(w1, w2)) * tsOn(fe - 0.07) * tsOn(u.x - 0.07));
-  }
-  if (k < 2.5) { float e = length(q); return max(max(tsOn(0.34 - e), tsOn(e - 0.60) * tsOn(0.68 - e)), tsOn(e - 0.88) + tsOn(e - 0.40) * tsOn(0.56 - e) * tsOn(cos(a * 8.0) - 0.35)); }
-  if (k < 4.5) return tsXor(tsOn(p.x), tsOn(p.y));
-  if (k < 5.5) return tsOn(sin(a * 3.0 + r * 3.4) * r);
-  if (k < 6.5) return tsOn(p.x);
-  if (k < 7.25) return tsOn(0.16 - min(abs(p.x), abs(p.y)));
-  if (k < 7.75) return tsOn(0.125 - min(abs(p.x), abs(p.y)));
-  if (k < 8.5) { float w = abs(sin(a * 2.0 + 1.1 * sin(r * 3.2) + 0.785)) * r * 0.5; return max(tsOn(0.085 - w) * tsOn(0.92 - r), tsOn(0.17 - r)); } // arms that twist like those of the Tapestry
-  if (k < 9.5) { float n = floor(a / 1.0472 + 0.5) * 1.0472; return max(tsOn(0.13 - length(p - 0.60 * vec2(cos(n), sin(n)))), tsOn(0.05 - abs(r - 0.88))); }
-  if (k < 10.5) return tsOn(p.x);
-  if (k < 11.5) return tsOn(0.27 - abs(p.y));
-  if (k < 12.5) return tsOn(0.17 - abs(p.y + abs(p.x) * 0.8 - 0.28));
-  if (k < 13.5) return tsOn(0.20 - abs(p.x * 0.707 + p.y * 0.707));
-  if (k < 14.5) return tsXor(tsOn(p.x), tsOn(p.y));
-  if (k < 15.5) return tsOn(0.27 - abs(p.x));
-  if (k < 16.5) return tsOn(sin(p.y * 7.0 + 0.4));
-  if (k < 17.5) return tsOn(p.y - 0.42);
-  return tsOn(0.045 - abs(r - 0.70)) + tsOn(0.03 - abs(r - 0.92)); // rings tooled into the hide
+  float slot = k > 19.5 ? 19.0 : k > 7.25 && k < 7.75 ? 18.0 : floor(k + 0.01);
+  vec2 a = clamp((k < 2.5 ? q : p) / vec2(1.1, 2.0), -0.985, 0.985) * 0.5 + 0.5;
+  float v = textureLod(uShPaint, (vec2(mod(slot, 10.0), floor(slot * 0.1 + 0.01)) + a) / vec2(10.0, 2.0), clamp(log2(tsE * 64.0), 0.0, 4.0)).r;
+  return clamp((v - 0.5) * max(1.0, 0.0235 / tsE) + 0.5, 0.0, 1.0); // as sharp as the picture allows
 }
 /** Colour of a shield at a point; v: its paint in the vertex colours, m: metalness (out). */
 vec3 twShield(vec3 v, float wear, float seed, vec3 fw, out float metal) {
@@ -188,7 +186,9 @@ vec3 twShield(vec3 v, float wear, float seed, vec3 fw, out float metal) {
   if (!hide) c *= 1.0 - 0.28 * gap * (0.4 + 0.6 * n1);
   // paint knocked off, most of all along the edge and round the boss; long scratches
   float hurt = smoothstep(0.72, 1.0, e) * 0.20 + wear * 0.12, chip = smoothstep(0.0, 0.05, n2 * 0.72 + n3 * 0.28 - 0.86 + hurt);
+  #ifndef TW_LITE
   for (int i = 0; i < 2; i++) { float g = i == 0 ? 0.9 : 2.3; vec2 s = vec2(p.x * cos(g) + p.y * sin(g), p.y * cos(g) - p.x * sin(g)) + seed * 0.13; vec2 cell = floor(s * vec2(7.0, 42.0)), f = fract(s * vec2(7.0, 42.0)); float on = step(0.90 - 0.08 * wear, twN3(vec3(cell * 7.31, 5.0 + float(i)))); chip = max(chip, on * (1.0 - smoothstep(0.03, 0.05 + px * 42.0, abs(f.y - 0.5 - 0.1 * (f.x - 0.5)))) * smoothstep(0.0, 0.2, f.x) * smoothstep(1.0, 0.7, f.x) * 0.8); }
+  #endif
   c = mix(c, hide ? c * 1.7 + 0.02 : wood * 1.25, clamp(chip, 0.0, 1.0) * (hide ? 0.5 : 0.85));
   c = mix(c, vec3(0.13, 0.10, 0.07), 0.45 * wear * smoothstep(0.55, 1.0, e) * (0.4 + 0.6 * n1)); // hands, rain and mud darken the edge
   if (hide) { vec2 q = abs(u); float d = length(q - vec2(0.42)); if (d < 0.105) { metal = 0.6; c = vec3(0.42, 0.30, 0.12) * (0.6 + 0.5 * smoothstep(0.105, 0.02, d)); } }

@@ -186,6 +186,16 @@ export class RenderPipeline {
     this.historyValid = false;
   }
 
+  /**
+   * Draws an effect that the picture can do without. True if it was drawn: while a shader of it is still being built
+   * in the background the picture goes on without the effect, instead of standing still (scripts/three-patch.mjs).
+   */
+  _try(fn) {
+    const gl = this.gl, was = gl.asyncShaders, n = gl.skipped;
+    gl.asyncShaders = true; fn(); gl.asyncShaders = was;
+    return gl.skipped === n;
+  }
+
   _pass(material, target) {
     this.quad.material = material;
     this.gl.setRenderTarget(target);
@@ -272,7 +282,8 @@ export class RenderPipeline {
   render(scene, camera, dt) {
     const gl = this.gl;
     const o = this.opts;
-    if (!o) { gl.render(scene, camera); return; }
+    if (!o) return;
+    gl.skipped = 0; gl.asyncShaders = true; // until everything has been drawn once, nothing waits for a shader
     const buf = gl.getDrawingBufferSize(this._buf || (this._buf = new THREE.Vector2()));
     this._dynamic(dt);
     this._gpuBegin();
@@ -319,14 +330,15 @@ export class RenderPipeline {
       src = this.sceneRT.texture;
     }
 
+    gl.asyncShaders = !this.warm;
     // Ambient occlusion (uses the same, possibly jittered, projection as the depth it reads).
     // On the map it only shows close to the relief: it fades out as the camera climbs and is not
     // computed at all from higher up.
     const aoFade = o.mode === 'map' ? 1 - THREE.MathUtils.smoothstep(camera.position.y, o.aoFadeFrom ?? 4, o.aoFadeTo ?? 9) : 1;
-    const useAO = o.ssao >= 0 && this.gtao && aoFade > 0.01;
+    let useAO = o.ssao >= 0 && this.gtao && aoFade > 0.01;
     if (useAO) {
       this.gtao.camera = camera; this.gtao.scene = scene; this.gtao.setSoft(this.sceneRT.texture, camera);
-      this.gtao.render(gl, null, null);
+      useAO = this._try(() => this.gtao.render(gl, null, null));
     }
     this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.invVP.copy(this.vp).invert();
@@ -340,8 +352,7 @@ export class RenderPipeline {
       u.uAO.value = useAO ? (o.aoIntensity ?? 0.9) * aoFade : 0;
       u.uMulti.value = o.gi >= 2 ? 1 : 0;
       u.uBleed.value = bleed;
-      this._pass(this.mComposite, this.linA);
-      src = this.linA.texture;
+      if (this._try(() => this._pass(this.mComposite, this.linA))) src = this.linA.texture;
     }
 
     if (taa) {
@@ -351,9 +362,8 @@ export class RenderPipeline {
       u.uInvVP.value.copy(this.invVP);
       u.uPrevVP.value.copy(this.prevVP);
       u.uValid.value = this.historyValid ? 1 : 0;
-      this._pass(this.mTaa, write);
-      src = write.texture;
-      this.historyValid = true;
+      this.historyValid = this._try(() => this._pass(this.mTaa, write));
+      if (this.historyValid) src = write.texture;
     }
     // Unjittered view-projection for the next frame's reprojection.
     this.prevVP.multiplyMatrices(baseProj, camera.matrixWorldInverse);
@@ -364,14 +374,12 @@ export class RenderPipeline {
       if (d.z < -0.12) {
         v.copy(d).multiplyScalar(100).applyMatrix4(camera.projectionMatrix); const k = AIR.shafts * THREE.MathUtils.smoothstep(-d.z, 0.12, 0.5);
         u.uSunAt.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, k); u.tColor.value = src; u.tDepth.value = this.sceneRT.depthTexture; u.uAspect.value = this.size.x / this.size.y; u.uSeed.value = taa ? this.frame % 16 : 0;
-        this._pass(this.mShaft, lin); src = lin.texture; lin = lin === this.linA ? this.linB : this.linA;
+        if (this._try(() => this._pass(this.mShaft, lin))) { src = lin.texture; lin = lin === this.linA ? this.linB : this.linA; }
       }
     }
     if (o.bloom >= 0 && this.bloom) {
       this.mCopy.uniforms.tColor.value = src;
-      this._pass(this.mCopy, lin);
-      this.bloom.render(gl, null, lin, dt, false);
-      src = lin.texture; lin = lin === this.linA ? this.linB : this.linA;
+      if (this._try(() => { this._pass(this.mCopy, lin); this.bloom.render(gl, null, lin, dt, false); })) { src = lin.texture; lin = lin === this.linA ? this.linB : this.linA; }
     }
     if (o.dof && o.mode === 'ground') {
       const u = this.mDof.uniforms;
@@ -380,8 +388,7 @@ export class RenderPipeline {
       u.uFocus.value = o.focus?.() ?? 50;
       u.uRange.value = 40 + u.uFocus.value * 2.5;
       u.uMaxBlur.value = [2.5, 4, 6, 8][Math.max(0, o.effects)] * (this.size.x / 1600);
-      this._pass(this.mDof, lin);
-      src = lin.texture;
+      if (this._try(() => this._pass(this.mDof, lin))) src = lin.texture;
     }
 
     if (o.mode === 'ground') {
@@ -395,11 +402,9 @@ export class RenderPipeline {
     gl.toneMapping = THREE.NoToneMapping;
     src = this.ldrA.texture;
     if ((o.aa === 'smaa' || taa) && this.smaa) {
-      this.smaa.render(gl, this.ldrB, { texture: src });
-      src = this.ldrB.texture;
+      if (this._try(() => this.smaa.render(gl, this.ldrB, { texture: src }))) src = this.ldrB.texture;
     } else if (o.aa === 'fxaa' && this.fxaa) {
-      this.fxaa.render(gl, this.ldrB, { texture: src });
-      src = this.ldrB.texture;
+      if (this._try(() => this.fxaa.render(gl, this.ldrB, { texture: src }))) src = this.ldrB.texture;
     }
 
     this.mFinal.uniforms.tColor.value = src;
@@ -408,6 +413,8 @@ export class RenderPipeline {
     this.quad.material = this.mFinal;
     this.quad.render(gl);
 
+    gl.asyncShaders = false; if (!gl.skipped) this.warm = true;
+    stats.waiting = gl.skipped; stats.warm = !!this.warm;
     this._gpuEnd();
     stats.gpu = this.gpuMs || 0;
     gl.toneMapping = prevTone;

@@ -15,8 +15,9 @@ import { outfitSpec } from './troops.js';
 import { STYLE, rigVertPars } from './soldierRig.js';
 import { layout, poseMan, NCOL, NROW } from './soldierSim.js';
 import { measure, bind, seat } from './figureBind.js';
-import { frameHeight } from '../../render/gfx.js';
+import { frameHeight, detail } from '../../render/gfx.js';
 import { CLOTH_PARS, weaveTexture, tailorOf } from './cloth.js';
+import { NOISE3_GLSL, noiseTable } from '../../render/noise.js';
 
 export { STYLE };
 const C = col;
@@ -251,16 +252,7 @@ varying vec3 vSkinC;
 varying vec3 vHairC;
 varying vec3 vCoatC;
 varying vec3 vTintC;
-float twN3(vec3 p) { // value noise
-  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  float n = dot(i, vec3(1.0, 57.0, 113.0));
-  vec4 a = fract(sin(vec4(n, n + 1.0, n + 57.0, n + 58.0)) * 43758.5453);
-  vec4 b2 = fract(sin(vec4(n + 113.0, n + 114.0, n + 170.0, n + 171.0)) * 43758.5453);
-  vec4 m = mix(a, b2, f.z);
-  vec2 m2 = mix(m.xy, m.zw, f.y);
-  return mix(m2.x, m2.y, f.x);
-}
-vec3 twPerturb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDirection) {
+${NOISE3_GLSL}vec3 twPerturb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDirection) {
   vec3 vSigmaX = normalize(dFdx(surf_pos.xyz));
   vec3 vSigmaY = normalize(dFdy(surf_pos.xyz));
   vec3 vN = surf_norm;
@@ -418,6 +410,7 @@ const hexCol = (h) => C(h);
 export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, motley = 0, dyes = null, hose = ['#5a4a34'], tailor = null, shield = null } = {}) {
   const lay = layout(mounted), pars = rigVertPars({ ...lay, ncol: NCOL, nrow: NROW });
   const uniforms = {
+    uNz: { value: noiseTable() },
     uBones: { value: null },
     uPix: frameHeight,
     uSkinA: { value: new THREE.Vector3(...skin[0]) },
@@ -433,7 +426,9 @@ export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, 
     ...shieldUniforms(shield),
   };
   if (dyes) { uniforms.uDyed.value = 1; uniforms.uDyes.value = Array.from({ length: 6 }, (_, i) => new THREE.Vector3(...hexCol(dyes[i % dyes.length]))); uniforms.uHose.value = Array.from({ length: 4 }, (_, i) => new THREE.Vector3(...hexCol(hose[i % hose.length]))); }
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
+  // On Low the yarn, stitches, patches and scratches are left out: they show only from a step or two away.
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }), lite = detail.lite;
+  if (lite) material.defines.TW_LITE = '';
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -550,7 +545,7 @@ export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, 
       // brushed iron and steel mirror the whole sky and the ground at once: grey, not sky blue
       if (metalnessFactor > 0.3) reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.5, 0.2))) * vec3(1.02, 1.0, 0.97), reflectedLight.indirectSpecular, 0.3);`);
   };
-  material.customProgramCacheKey = () => 'tow-soldier15' + (mounted ? '-m' : '');
+  material.customProgramCacheKey = () => 'tow-soldier16' + (mounted ? '-m' : '') + (lite ? '-l' : '');
   material.userData.uniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

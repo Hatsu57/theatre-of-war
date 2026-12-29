@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import threePatch from './scripts/three-patch.mjs';
 
 // Vendor code is split by package so the browser downloads the pieces in parallel and keeps them
 // cached across releases of the app code. The tree generator ships ~4 MB of bark and leaf textures
@@ -13,7 +14,8 @@ const VENDOR = [
 ];
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [threePatch(), react()],
+  optimizeDeps: { exclude: ["three"] },
   build: {
     chunkSizeWarningLimit: 4500,
     rollupOptions: {

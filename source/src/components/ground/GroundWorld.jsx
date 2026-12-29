@@ -13,7 +13,9 @@ import { motion } from 'framer-motion';
 import { useStore } from '../../store/useStore.js';
 import { getBattle } from '../../data/catalog.js';
 import { loadGround } from './groundData.js';
-import { bakeNormals, innerGeometry, outerGeometry, nearGeometry, terrainMaterials, texture, applyPbr, applyWater, setCuts, groundTint } from './terrain.js';
+import { bakeNormals, innerGeometry, outerGeometry, nearGeometry, terrainMaterials, texture, applyPbr, applyWater, setCuts, groundTint , features } from './terrain.js';
+import { prewarm } from '../../render/prewarm.js';
+import { renderStats } from '../../render/RenderPipeline.js';
 import { View } from './view.js';
 import { Solids } from './solids.js';
 import { loadPbrSet, releasePbrExcept, releasePbrScope, openPbrGate, dropPbrGates } from '../../render/pbr.js';
@@ -604,7 +606,12 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
   useEffect(() => { Object.assign(AIR.haze, { x: g.height(start.x, start.z), y: 1 / atmo.foot, z: atmo.low, w: 1 }); AIR.shafts = atmo.overcast || atmo.night ? 0 : 0.55; AIR.exposure = atmo.night ? 0.62 : atmo.rain ? 1.5 : atmo.overcast ? 1.42 : atmo.snow ? 0.9 : 1 - 0.14 * Math.min(1, atmo.bare || 0); }, [g, start, atmo]);
   const origin = useMemo(() => [start.x, start.z], [start]);
 
-  useEffect(() => { const id = requestAnimationFrame(() => requestAnimationFrame(() => onReady())); return () => cancelAnimationFrame(id); }, [onReady]);
+  // Shown once the land and sky have been drawn whole: their shaders are built in the background first.
+  useEffect(() => {
+    const t0 = performance.now(); let id = 0; renderStats.warm = false;
+    const look = () => { if (renderStats.warm || performance.now() - t0 > 25000) onReady(); else id = setTimeout(look, 60); };
+    id = setTimeout(look, 60); return () => clearTimeout(id);
+  }, [onReady]);
   const siteY = Math.max(g.height(0, 0), 0);
   useMemo(() => {
     if (siege) { built.mats.u.uTown.value = siege.town.mask; built.mats.u.uTownBox.value.copy(siege.town.box); }
@@ -612,6 +619,7 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
     try { if (localStorage.getItem('tow.debug')) window.__towSolids = g; } catch { /* storage blocked */ }
     const trod = field?.trod || siege?.trod; built.mats.u.uTrodT.value = trod?.tex || null; if (trod) built.mats.u.uTrodBox.value.copy(trod.box); else built.mats.u.uTrodBox.value.set(0, 0, 0, 0);
     built.mats.u.uCamp.value.set(...((siege && g.camp) || [0, 0, 0, 0]));
+    features(built.mats);
   }, [built, siege, field, g]);
   useEffect(() => () => siege?.dispose(), [siege]);
   // Object range: instances of houses, tents, walls and soldiers beyond it are not drawn.
@@ -652,7 +660,7 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
     const grp = siege.group;
     grp.visible = true;
     let p;
-    try { p = gl.compileAsync ? gl.compileAsync(grp, camera, scene) : Promise.resolve(); } catch (e) { p = Promise.reject(e); }
+    try { p = prewarm(gl, grp, camera, scene); } catch (e) { p = Promise.reject(e); }
     grp.visible = false;
     p.catch((e) => console.warn('siege shaders', e)).finally(() => {
       if (!alive) return;
@@ -662,7 +670,7 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
         grp.visible = true; markGroundPending('showing');
         const show = async (o) => {
           o.visible = true;
-          const q = gl.compileAsync ? gl.compileAsync(o, camera, scene) : null;
+          const q = prewarm(gl, o, camera, scene);
           o.visible = false;
           await q;
           if (alive) o.visible = true;
@@ -693,7 +701,7 @@ function Landscape({ g, battle, isMobile, tier, onReady, scope }) {
       markGroundPending('army');
       if (!await field.addArmy() || !alive) return;
       field.group.visible = true; field.update(view, objRange.value, time.value);
-      const q = gl.compileAsync ? gl.compileAsync(field.group, camera, scene) : null;
+      const q = prewarm(gl, field.group, camera, scene);
       field.group.visible = false; await q;
       if (alive) requestAnimationFrame(() => { if (alive) { field.group.visible = true; markGroundPending('showing'); } });
     }).catch((e) => console.warn('field army', e));
