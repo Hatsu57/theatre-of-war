@@ -60,6 +60,9 @@ export function figureSpec(...a) {
   if (haveHelms()) spec.men = menFor(spec); // who of them wears which helmet or hat, and who has armour (helmets.js)
   return spec;
 }
+// Peoples whose archers shot the short composite bow of horn and sinew; the west and the north shot a long stave.
+const HORN = new Set(['rome', 'byzantine', 'persian', 'steppe', 'ottoman', 'azab', 'egypt', 'russia', 'hungary', 'georgia']);
+const bowOf = (nation, year) => (HORN.has(nation) || (nation === 'arab' && year >= 750) ? 'hornbow' : 'bow');
 function plainSpec(kit0, year, kind, nation, { horseArcher = false, field = {} } = {}) {
   if (nation === 'russia' && year >= 1700 && year < 1703) year = 1699; // (kits.js)
   if (kit0.outfit) return outfitSpec(kit0, year, kind, nation, horseArcher);
@@ -89,10 +92,10 @@ function plainSpec(kit0, year, kind, nation, { horseArcher = false, field = {} }
       shield = null;
       if (!roman && (kit.armour === 'plate' || kit.armour === 'mail')) { head.armour = null; body.coat = C('#b8ab8a'); body.skirt = { hem: 0.45, col: C('#b8ab8a'), mat: M.cloth }; body.plateLimbs = null; body.legsMat = M.cloth2; body.legs = C('#5a4a3a'); body.boots = { type: 'ankle', col: C('#3a2a1c') }; }
       if (['greathelm', 'bascinet', 'sallet'].includes(kit.head)) head.head = year >= 1200 ? 'kettle' : 'nasal';
-      styles = [{ style: STYLE.bow, weapon: 'bow' }];
+      styles = [{ style: STYLE.bow, weapon: bowOf(nation, year) }];
       extras.push(['quiver'], ['melee', 'falchion']);
     } else if (mounted) {
-      styles = horseArcher ? [{ style: STYLE.sabre, weapon: 'bowL' }] : [{ style: STYLE.lance, weapon: roman || kit.head === 'ridge' ? 'spear' : 'lance', opt: 5 }];
+      styles = horseArcher ? [{ style: STYLE.sabre, weapon: bowOf(nation, year) + 'L' }] : [{ style: STYLE.lance, weapon: roman || kit.head === 'ridge' ? 'spear' : 'lance', opt: 5 }];
       if (!horseArcher) extras.push(['melee', 'sidearm']);
       if (roman) shield = { ...kit.shield, shape: 'oval' };
     } else if (roman) {
@@ -121,7 +124,7 @@ function plainSpec(kit0, year, kind, nation, { horseArcher = false, field = {} }
     body.waistBelt = C('#3a2a1c');
     shield = null;
     if (mounted) { styles = [year < 1600 ? { style: STYLE.lance, weapon: 'lance', opt: 5 } : { style: STYLE.sabre, weapon: 'broadsword' }]; if (year < 1600) extras.push(['melee', 'sidearm']); }
-    else if (kind === 'arch' && year < 1500) { styles = [{ style: STYLE.bow, weapon: 'bow' }]; extras.push(['quiver'], ['melee', 'falchion']); }
+    else if (kind === 'arch' && year < 1500) { styles = [{ style: STYLE.bow, weapon: bowOf(nation, year) }]; extras.push(['quiver'], ['melee', 'falchion']); }
     else if (['ottoman', 'russia', 'poland', 'arab', 'persian', 'steppe'].includes(nation)) styles = [{ style: STYLE.musket, weapon: 'matchlock' }];
     else if (kind === 'arch') styles = [{ style: STYLE.musket, weapon: 'matchlock' }]; // companies of arquebusiers
     else if (nation === 'britain' && year < 1560) { styles = [{ style: STYLE.polearm, weapon: 'polearm' }]; extras.push(['swordHip']); } // billmen
@@ -313,11 +316,48 @@ float twFur(vec3 p, float fw) {
   float lock = twN3(vec3(a * 300.0 + 2.6 * wob, y * 90.0 + 1.5 * wob, 4.0)), hair = twN3(vec3(a * 1700.0 + 5.0 * lock, y * 130.0, 9.0));
   return mix(mix(lock, 0.5 * lock + 0.5 * hair, clamp(1.0 - fw * 420.0, 0.0, 1.0)), 0.5, smoothstep(0.0016, 0.0056, fw));
 }
+float twLined = 0.0, twWet = 0.0, twGrime = 0.0; // lines of an older face; where skin shines; dirt on iron and leather
+/** What a life outdoors does to skin: blood near the surface, sun, a day's beard, lines, and the dirt of the march. */
+void twFlesh(inout vec3 c, vec3 p, float seed, float wear, float fw) {
+  float s1 = fract(sin(seed * 517.3) * 4375.85), s2 = fract(sin(seed * 911.7) * 2917.13), s3 = fract(sin(seed * 353.9) * 7919.77);
+  vec3 blood = vec3(1.07, 0.84, 0.78); float n = twN3(p * 46.0 + seed * 31.0), lum = dot(c, vec3(0.35, 0.5, 0.15));
+  if (p.y > 0.84) {
+    float front = smoothstep(0.0, 0.05, p.z), x = abs(p.x);
+    float red = exp(-dot(vec2(x - 0.026, p.y - 0.909), vec2(x - 0.026, p.y - 0.909)) * 6200.0) * 0.8 + exp(-dot(vec2(x, p.y - 0.908), vec2(x, p.y - 0.908)) * 15000.0) + 0.7 * smoothstep(0.038, 0.046, x) * smoothstep(0.90, 0.925, p.y);
+    c *= mix(vec3(1.0), blood, clamp(red * front + 0.25 * n, 0.0, 1.0) * (0.45 + 0.5 * s2));
+    c *= 1.0 - 0.16 * front * exp(-dot(vec2((x - 0.0170) * 0.8, p.y - 0.9230), vec2((x - 0.0170) * 0.8, p.y - 0.9230)) * 26000.0) * (0.5 + s1); // tired eyes
+    // a day's or a week's beard: round the mouth, over the jaw and down the throat
+    float lips = 1.0 - smoothstep(0.7, 1.15, length(vec2(x / 0.0155, (p.y - 0.8885) / 0.0062))), up = 0.9035 + 0.35 * max(0.0, x - 0.022);
+    float jaw = (1.0 - smoothstep(up - 0.008, up + 0.003, p.y)) * smoothstep(0.842, 0.862, p.y) * smoothstep(-0.006, 0.022, p.z) * (1.0 - lips), gone = s3 * s3;
+    float grain = mix(0.5, twN3(vec3(p.x * 2600.0, p.y * 1500.0, p.z * 2600.0)), clamp(1.0 - fw * 420.0, 0.0, 1.0));
+    c = mix(c, c * 0.42 + vHairC * 0.30, clamp(jaw * (0.10 + 0.62 * gone) * (0.35 + 1.3 * grain), 0.0, 0.8));
+    c = mix(c, c * vec3(1.02, 0.72, 0.68), lips * 0.35);
+    twWet = front * (1.0 - jaw) * (exp(-x * x * 900.0) * 0.6 + 0.4 * n);
+    #ifndef TW_LITE
+    float old = smoothstep(0.35, 0.95, s1) * clamp(1.0 - fw * 300.0, 0.0, 1.0) * front;
+    float brow = smoothstep(0.944, 0.949, p.y) * (1.0 - smoothstep(0.960, 0.966, p.y)) * (1.0 - smoothstep(0.018, 0.034, x));
+    twLined = old * (brow * (0.5 + 0.5 * sin((p.y + 0.0016 * sin(p.x * 130.0 + seed * 9.0)) * 1250.0)) + smoothstep(0.028, 0.033, x) * (1.0 - smoothstep(0.038, 0.044, x)) * exp(-pow((p.y - 0.931) * 130.0, 2.0)) * (0.5 + 0.5 * sin((p.y - 0.931) * 1900.0 / (1.0 + (x - 0.028) * 60.0))));
+    c *= 1.0 - 0.10 * twLined;
+    #endif
+  } else c *= mix(vec3(1.0), blood, 0.25 + 0.25 * n); // hands, arms and legs
+  float dirt = smoothstep(0.50, 0.80, twN3(p * 27.0 + seed * 71.0) * 0.65 + twN3(p * 95.0 + seed * 13.0) * 0.35);
+  c = mix(c, vec3(0.115, 0.085, 0.058) + 0.25 * c, dirt * (0.18 + 0.62 * wear) * (p.y > 0.84 ? 0.62 : 0.85));
+}
+/** Iron, mail, brass and leather as they look in the field: smeared, scratched, with rust where the damp stays. */
+void twWorn(inout vec3 c, int m, vec3 p, float seed, float wear, float fw) {
+  float a = twN3(p * 24.0 + seed * 41.0), b = twN3(p * 88.0 + seed * 23.0); twGrime = a * 0.6 + b * 0.4;
+  if (m == 4) { c *= 1.0 - (0.16 + 0.62 * wear) * smoothstep(0.30, 0.72, twGrime); return; }
+  float rust = smoothstep(0.60, 0.82, twGrime) * wear * (m == 13 ? 0.35 : 0.75);
+  c *= 0.82 + 0.30 * a; c = mix(c, m == 13 ? vec3(0.13, 0.11, 0.06) : vec3(0.19, 0.095, 0.045), rust);
+  #ifndef TW_LITE
+  if (m != 3) { float q = twN3(vec3(p.x * 900.0 + p.y * 520.0, p.y * 40.0 - p.x * 70.0, p.z * 120.0 + seed * 9.0)); c *= 1.0 + 0.35 * smoothstep(0.74, 0.84, q) * clamp(1.0 - fw * 420.0, 0.0, 1.0); }
+  #endif
+}
 ${SHIELD_FRAG}
 float twHeight(int m, vec3 p, float fw) {
   float h = 0.0;
   if (m == 16 || m == 17) return twPlates(m, p) * 1.2 * clamp(1.0 - fw * 90.0, 0.0, 1.0) + 0.3 * twN3(p * 150.0);
-  if (m == 14 || m == 15) return twN3(p * 700.0) * 0.12 * clamp(1.0 - fw * 700.0, 0.0, 1.0);
+  if (m == 14 || m == 15) return twN3(p * 700.0) * 0.12 * clamp(1.0 - fw * 700.0, 0.0, 1.0) + 0.10 * twLined;
   if (m == 0 || m == 9 || m == 18 || m == 20 || m == 21) {
     // cloth: small creases plus a fine weave where the pixels allow it (the folds are modelled)
     h = 0.22 * twN3(p * vec3(60.0, 30.0, 60.0)) + 0.12 * twN3(p * 150.0);
@@ -327,7 +367,7 @@ float twHeight(int m, vec3 p, float fw) {
     h = twPat * (1.0 - smoothstep(0.0012, 0.0036, fw));
     h += 0.5 * twN3(p * 60.0);
   } else if (m == 2 || m == 13 || m == 10) {
-    h = 0.5 * twN3(p * 120.0) + 0.2 * twN3(p * 420.0);
+    h = 0.5 * twN3(p * 120.0) + 0.2 * twN3(p * 420.0) + 1.5 * twN3(p * 34.0); // (beaten by hand, and dented since)
   } else if (m == 4) {
     h = twN3(p * 260.0) * 0.6;
   } else if (m == 5) {
@@ -373,10 +413,11 @@ ${SHIELD_VERT}void twColours() {
   // hair: black, dark brown, brown, light brown, fair, red; grey for some older men
   vec3 hc = h2 < 0.35 - uNorth * 0.3 ? vec3(0.035, 0.03, 0.028)
           : h2 < 0.75 - uNorth * 0.3 ? vec3(0.09, 0.06, 0.04)
-          : h2 < 0.92 - uNorth * 0.15 ? vec3(0.2, 0.13, 0.07)
-          : h2 < 0.975 ? vec3(0.42, 0.32, 0.18)
-          : vec3(0.36, 0.14, 0.06);
-  if (h3 > 0.93) hc = vec3(0.19, 0.165, 0.14);
+          : uNorth < 0.1 ? vec3(0.095, 0.060, 0.038)
+          : h2 < 0.92 - uNorth * 0.15 ? vec3(0.17, 0.11, 0.06)
+          : h2 < 0.975 ? vec3(0.34, 0.25, 0.14)
+          : vec3(0.32, 0.12, 0.05);
+  if (h3 > 0.93) hc = vec3(0.20, 0.195, 0.19);
   vHairC = hc;
   // horse coats: bay, dark bay, chestnut, black, grey
   vCoatC = h4 < 0.35 ? vec3(0.3, 0.15, 0.07) : h4 < 0.58 ? vec3(0.16, 0.09, 0.05) : h4 < 0.78 ? vec3(0.42, 0.2, 0.08) : h4 < 0.9 ? vec3(0.05, 0.045, 0.04) : vec3(0.55, 0.54, 0.52);
@@ -406,7 +447,7 @@ ${SHIELD_VERT}void twColours() {
 `;
 }
 
-const GRAZED = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= smoothstep( 0.0, 0.26, dot( nonPerturbedNormal, directLight.direction ) );');
+const GRAZED = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tfloat twNl = dot( nonPerturbedNormal, directLight.direction );\n\t\tdirectLight.color *= smoothstep( 0.0, 0.26, twNl );\n\t\tif ( twM == 14 ) directLight.color *= mix( vec3( 1.35, 0.92, 0.80 ), vec3( 1.0 ), smoothstep( 0.05, 0.55, twNl ) );');
 
 /** An sRGB colour as the vertex colours hold it. */
 const hexCol = (h) => C(h);
@@ -414,7 +455,7 @@ const hexCol = (h) => C(h);
  * The soldier material. opts: { mounted, skin: [light, dark], north }.
  * Returns { material, depth } (depth = shadow material with the same skinning).
  */
-export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, motley = 0, dyes = null, hose = ['#5a4a34'], tailor = null, shield = null } = {}) {
+export function soldierMaterial({ faces = null, mounted = false, skin = SKIN_EU, north = 0.4, motley = 0, dyes = null, hose = ['#5a4a34'], tailor = null, shield = null } = {}) {
   const lay = layout(mounted), pars = rigVertPars({ ...lay, ncol: NCOL, nrow: NROW });
   const uniforms = {
     uNz: { value: noiseTable() },
@@ -431,11 +472,13 @@ export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, 
     uHideMap: { value: figureTextures.horse },
     uFolds: { value: figureTextures.folds }, uWeave: { value: weaveTexture() }, uFoldOn: { value: figureTextures.folds ? 1 : 0 }, uTailor: { value: tailor || new THREE.Vector4(0, 0, 0, 1) },
     ...shieldUniforms(shield),
-  };
+  }, fm = figureTextures.faces;
+  if (fm) Object.assign(uniforms, { uFaces: { value: fm }, uFaceBox: { value: fm.userData.box }, uFaceH: { value: fm.userData.h }, uFaceSet: { value: faces || [0, 1, 2, 3, 4, 11] } });
   if (dyes) { uniforms.uDyed.value = 1; uniforms.uDyes.value = Array.from({ length: 6 }, (_, i) => new THREE.Vector3(...hexCol(dyes[i % dyes.length]))); uniforms.uHose.value = Array.from({ length: 4 }, (_, i) => new THREE.Vector3(...hexCol(hose[i % hose.length]))); }
   // On Low the yarn, stitches, patches and scratches are left out: they show only from a step or two away.
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }), lite = detail.lite;
   if (lite) material.defines.TW_LITE = '';
+  if (fm) material.defines.TW_FACES = '';
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -461,6 +504,7 @@ export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, 
         // photographed skin, toned to this man's complexion
         vec3 st = texture2D(uSkinMap, vTex.xy).rgb;
         diffuseColor.rgb = st / vec3(0.68, 0.42, 0.28) * vSkinC * 0.95 * vColor;
+        twFlesh(diffuseColor.rgb, vRest, vInst.x, twWear, length(twDx) + length(twDy));
       }
       else if (twM == 15) {
         // photographed hide, recoloured to this horse's coat; the bay-chestnut original shows for chestnuts
@@ -491,7 +535,7 @@ export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, 
         float mud = smoothstep(0.32, 0.02, vRest.y) * twWear * (0.6 + 0.4 * twN3(vRest * 90.0));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.16, 0.11), clamp(mud, 0.0, 0.85));
       }
-      if (twM == 2 || twM == 13) diffuseColor.rgb *= 1.0 - 0.25 * twWear * twN3(vRest * 200.0);
+      if (twM == 2 || twM == 3 || twM == 4 || twM == 10 || twM == 13 || twM == 16 || twM == 17) twWorn(diffuseColor.rgb, twM, vRest, vInst.x, twWear, length(twDx) + length(twDy));
       if (twM == 16 || twM == 17) diffuseColor.rgb *= mix(0.42, 1.0, twPlates(twM, vRest)) * (1.0 - 0.25 * twWear * twN3(vRest * 160.0));
       // natural dyes: never as pure as paint
       if (twCloth) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), diffuseColor.rgb, 0.8) * 0.8;
@@ -505,7 +549,7 @@ export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, 
         diffuseColor.rgb *= mix(0.62, 0.22 + 0.86 * twPat, rf) * (0.84 + 0.3 * twN3(vRest * 70.0));
       }`)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `float roughnessFactor = roughness;
-      if (twM == 14) roughnessFactor = 0.58;
+      if (twM == 14) roughnessFactor = 0.62 - 0.20 * twWet;
       else if (twM == 15) roughnessFactor = 0.52;
       else if (twM == 16 || twM == 17) roughnessFactor = 0.36 + 0.25 * twWear;
       else if (twM == 2) roughnessFactor = 0.3 + 0.3 * twWear;
@@ -522,7 +566,8 @@ export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, 
       else if (twM == 8) roughnessFactor = 0.5;
       else if (twM == 11 || twM == 23) roughnessFactor = 0.95;
       else if (twM == 22) roughnessFactor = twMetal > 0.0 ? 0.42 : 0.74;
-      else roughnessFactor = 0.88;`)
+      else roughnessFactor = 0.88;
+      if (twM == 2 || twM == 13 || twM == 16 || twM == 17) roughnessFactor = clamp(roughnessFactor + 0.55 * (twGrime - 0.45), 0.16, 0.9);`)
       .replace('#include <metalnessmap_fragment>', /* glsl */ `float metalnessFactor = metalness;
       if (twM == 2 || twM == 16 || twM == 17) metalnessFactor = 0.6;
       else if (twM == 13) metalnessFactor = 0.65;
@@ -542,6 +587,11 @@ export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, 
       // where the sun only grazes the body, folds would be lit and shaded from one dot to the next: it fades out there
       .replace('#include <lights_fragment_begin>', GRAZED)
       .replace('#include <aomap_fragment>', /* glsl */ `reflectedLight.indirectDiffuse *= twAo;
+      // without a picture of the sky to mirror (the Low setting), metal mirrors a bright horizon between sky and ground instead
+      #if !defined(USE_ENVMAP) && NUM_HEMI_LIGHTS > 0
+      if (metalnessFactor > 0.3) { float h = dot(reflect(-normalize(vViewPosition), normal), hemisphereLights[0].direction), r = 0.12 + roughnessFactor;
+        reflectedLight.indirectSpecular += material.specularColor * 0.62 * mix(hemisphereLights[0].groundColor * 0.8, hemisphereLights[0].skyColor, smoothstep(-r, r, h)) * (0.75 + 1.1 * exp(-h * h * 7.0)); }
+      #endif
       reflectedLight.indirectSpecular *= mix(0.3, 1.0, twAo);
       reflectedLight.directDiffuse *= mix(0.55, 1.0, twAo);
       // wool and linen scatter light: against the sun their folds must not glint like a polished ledge
@@ -550,9 +600,12 @@ export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, 
       reflectedLight.directSpecular *= twShine;
       reflectedLight.indirectSpecular *= twShine;
       // brushed iron and steel mirror the whole sky and the ground at once: grey, not sky blue
-      if (metalnessFactor > 0.3) reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.5, 0.2))) * vec3(1.02, 1.0, 0.97), reflectedLight.indirectSpecular, 0.3);`);
+      if (metalnessFactor > 0.3) reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.5, 0.2))) * vec3(1.02, 1.0, 0.97), reflectedLight.indirectSpecular, 0.12) * 1.55;
+      // and in the shade the ground and the men around throw warm light back: grey hair and dark iron must not turn navy
+      { vec3 fill = reflectedLight.indirectDiffuse; float g = dot(fill, vec3(0.3, 0.5, 0.2)); reflectedLight.indirectDiffuse = mix(fill, max(diffuseColor.rgb, vec3(1e-4)) / max(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)), 1e-4) * g * vec3(1.05, 1.0, 0.93), 0.6);
+        vec3 gloss = reflectedLight.indirectSpecular; if (twM == 6 || twM == 23) reflectedLight.indirectSpecular = mix(gloss, vec3(dot(gloss, vec3(0.3, 0.5, 0.2))) * vec3(1.03, 1.0, 0.95), 0.8); }`);
   };
-  material.customProgramCacheKey = () => 'tow-soldier16' + (mounted ? '-m' : '') + (lite ? '-l' : '');
+  material.customProgramCacheKey = () => 'tow-soldier18' + (mounted ? '-m' : '') + (lite ? '-l' : '') + (fm ? '-f' : '');
   material.userData.uniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {
@@ -572,6 +625,8 @@ export function soldierMaterial({ mounted = false, skin = SKIN_EU, north = 0.4, 
 }
 
 export function skinFor(nation) { return SOUTH.has(nation) ? SKIN_SOUTH : MED.has(nation) ? SKIN_MED : SKIN_EU; }
+/** Which of the faces of figures_faces.py his people have: six of them. */
+export function facesFor(nation) { return nation === 'steppe' ? [9, 9, 10, 10, 4, 6] : SOUTH.has(nation) ? [5, 6, 7, 8, 7, 11] : MED.has(nation) ? [5, 6, 8, 1, 2, 3] : [0, 1, 2, 3, 4, 11]; }
 export function northFor(nation) { return NORTH[nation] ?? 0.4; }
 
 /** Per-man traits, fixed for the battle: seed, height, build, dye lot, wear, option bits, weapon style. */
@@ -620,7 +675,7 @@ let RENDERER = null;
 export class SoldierSet {
   constructor(spec, count, { capHi = 140, capMid = 600, levels = null, ranges = null, shadowLevels = 9, skin, north, motley = 0, own = 1600, physics = 3, shared = SHARED, figs = null } = {}) {
     this.spec = spec;
-    const mat = soldierMaterial({ mounted: spec.mounted, skin, north, motley, dyes: spec.dyes, hose: spec.hose, tailor: tailorOf(spec), shield: shieldPaint(spec) });
+    const mat = soldierMaterial({ faces: facesFor(spec.nation), mounted: spec.mounted, skin, north, motley, dyes: spec.dyes, hose: spec.hose, tailor: tailorOf(spec), shield: shieldPaint(spec) });
     this.mat = mat;
     this.meshes = [];
     // Detail ranges (board units, squared), adapted each frame to the budgets.

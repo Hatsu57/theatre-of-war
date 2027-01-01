@@ -24,9 +24,16 @@ function texture(img, aniso) {
 
 const listeners = new Set();
 /** Loads the parts once. Resolves true when the realistic figures can be used. */
+/** How twelve faces differ from the modelled one (tools/blender/figures_faces.py): angle round the head across, height up, one face above the other. */
+function faceMap({ w, h, n, a, y0, y1, s, bin }) {
+  const q = new Int8Array(bytes(bin)), d = new Uint16Array(w * h * n * 4), half = THREE.DataUtils.toHalfFloat;
+  for (let i = 0; i < w * h * n; i++) for (let k = 0; k < 3; k++) d[i * 4 + k] = half((q[i * 3 + k] / 127) * s * 100); // (hundredths: half floats are finest near one)
+  const t = new THREE.DataTexture(d, w, h * n, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  t.userData = { box: new THREE.Vector4(a, y0, y1, n), h }; return t;
+}
 export function loadFigures({ aniso = 8 } = {}) {
   if (!promise) {
-    promise = Promise.all([loadAsset('models/figures'), loadImageAsset('models/figure-skin'), loadImageAsset('models/figure-horse'), loadImageAsset('models/cloth-folds').catch(() => null)]).then(([meta, skin, horse, folds]) => {
+    promise = Promise.all([loadAsset('models/figures'), loadImageAsset('models/figure-skin'), loadImageAsset('models/figure-horse'), loadImageAsset('models/cloth-folds').catch(() => null), loadAsset('models/faces').catch(() => null)]).then(([meta, skin, horse, folds, faces]) => {
       const buf = bytes(meta.bin);
       releaseAsset('models/figures');
       const { piv } = meta;
@@ -36,6 +43,7 @@ export function loadFigures({ aniso = 8 } = {}) {
       PIV[20] = piv.lhU; PIV[21] = piv.lhL; PIV[22] = m(piv.lhU); PIV[23] = m(piv.lhL);
       figureTextures.skin = texture(skin, aniso); figureTextures.horse = texture(horse, aniso);
       if (folds) { const t = figureTextures.folds = texture(folds, Math.min(aniso, 4)); t.colorSpace = THREE.NoColorSpace; t.flipY = false; }
+      if (faces) { figureTextures.faces = faceMap(faces); releaseAsset('models/faces'); }
       DATA = { buf, parts: meta.parts, eyes: meta.eyes, torso: meta.torso, back: meta.back, bit: meta.bit };
       listeners.forEach((f) => f());
       return true;

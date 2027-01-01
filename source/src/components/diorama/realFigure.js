@@ -206,7 +206,7 @@ export function realHead(b, spec, mail) {
   b.part('hair', { tag: { skull: true }, col: WHITE3, mat: M.hair });
   const f = spec.men ? beardsOf(spec.men) : { full: true, face: true, clip: null };
   if (f.full) b.part('beard', { col: WHITE3, mat: M.hair, opt: 1 });
-  if (f.clip) b.part('beard', { col: WHITE3, mat: M.hair, opt: TRIMMED, clip: f.clip, move: f.flat }); // what mail and cheek plates leave of it
+  if (f.clip) b.part('beard', { col: WHITE3, mat: M.hair, opt: TRIMMED, clip: f.clip, move: f.flat, out: 0.0016 }); // what mail and cheek plates leave of it
   if (f.face) b.part('moustache', { col: WHITE3, mat: M.hair, opt: 2, out: 0.0004, clip: (x) => Math.abs(x) > 0.0243 });
   void HEAD_C;
 }

@@ -5,6 +5,7 @@ import { ERA_BY_ID, BATTLE_TYPES, COLORS } from '../data/eras.js';
 import { hasReplay } from '../data/replays.js';
 import { useStore } from '../store/useStore.js';
 import { formatRange, fmtRange, fmtNum } from '../utils/format.js';
+import { SoldiersOfBattle, hasSoldiers } from './Soldiers.jsx';
 import { focusBattle, closeBattle, enterGroundView, startTacticalReplay } from '../utils/actions.js';
 
 const TYPE_BY_ID = Object.fromEntries(BATTLE_TYPES.map((t) => [t.id, t]));
@@ -194,6 +195,8 @@ function DossierBody({ b }) {
       <Section title="Forces vs casualties">
         <Comparison b={b} />
       </Section>
+
+      {hasSoldiers(b) && <Section title="Soldiers of the time"><SoldiersOfBattle b={b} /></Section>}
 
       {b.history && <Course h={b.history} />}
 

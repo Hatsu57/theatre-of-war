@@ -136,11 +136,11 @@ export function uniformBody(b, body, spec) {
   else if (u.collar === 'stock' && haveStock()) b.part('m_stock', { tag: { fix: true }, col: u.collarCol, mat: M.cloth2 }); // (the pleated stock, its lower edge inside the coat)
   else b.part('collar', { col: u.collarCol, mat: M.cloth2, out: u.collar === 'stock' ? -0.0015 : 0 });
   // ---- its skirts ----
-  let covered = 0.55; const thick = 0.012; // leg-wear above this height lies under a skirt and is drawn close to the leg
+  let covered = 0.55; const thick = skirt === 'tunic' ? 0.016 : 0.012; // leg-wear above this height lies under a skirt and is drawn close to the leg
   const CL = { cloth: 1 }, TAIL = { cloth: 2, tails: true }, TURN = { cloth: 2.6, tails: true }; // (each layer stops a little farther off the leg)
   const low = (name, c, hem, t = CL, out = 0) => b.part(name, { tag: t, col: c, mat: cloth, clip: (x, y, z, arm) => arm > 0.5 || y > SPLIT, hem, out, swell: true });
   const hem = mounted ? 0.485 : u.drop || 0.455;
-  if (skirt === 'tunic') { low('uniform', coat, hem !== 0.455 ? [0.594, 0.455, hem] : null); covered = hem + 0.03; }
+  if (skirt === 'tunic') { low('uniform', coat, hem !== 0.455 ? [0.594, 0.455, hem] : null); covered = hem + 0.010; } // (the trousers draw in from just below the hem, or the thigh would push through it)
   else if (great) { low('greatcoat', coat, null); covered = 0.33; }
   else if (skirt === 'capote') {
     low('uniform', coat, [0.594, 0.455, 0.50]); // its breadth in front behind the opening

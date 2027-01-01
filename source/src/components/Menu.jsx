@@ -170,7 +170,8 @@ export function TitleScreen() {
                   <Icon name="music" size={17} /> Enter with music
                 </button>
                 <button className="hud-btn min-h-[46px] w-full !text-[14px]" onClick={() => enter(false)}>Enter in silence</button>
-                <div className="mt-1 grid grid-cols-2 gap-2.5">
+                <button className="hud-btn mt-1 min-h-[46px] w-full !text-[14px]" onClick={() => useStore.getState().setSoldiersOpen(true)}><Icon name="flag" size={15} /> Soldiers of every age</button>
+                <div className="grid grid-cols-2 gap-2.5">
                   <button className="hud-btn w-full" onClick={() => { setOpen(false); setMenu(true); }}><Icon name="sliders" size={15} /> Settings</button>
                   <button className="hud-btn w-full" onClick={() => setCredits(true)}><Icon name="book" size={15} /> Sources</button>
                 </div>
@@ -232,6 +233,7 @@ export function PauseMenu() {
         <button className="btn-primary col-span-2 w-full" onClick={close}><Icon name="play" size={15} /> Resume</button>
         <button className="hud-btn w-full" onClick={zoomOut}><Icon name="expand" size={15} /> Whole map</button>
         <button className="hud-btn w-full" onClick={() => { setOpen(false); useStore.getState().setTitleOpen(true); }}><Icon name="star" size={13} /> Title screen</button>
+        <button className="hud-btn col-span-2 w-full" onClick={() => { setOpen(false); useStore.getState().setSoldiersOpen(true); }}><Icon name="flag" size={15} /> Soldiers of every age</button>
         <button className="hud-btn col-span-2 w-full" onClick={() => { setOpen(false); setCredits(true); }}><Icon name="book" size={15} /> Sources &amp; licence</button>
       </div>
       <Settings />

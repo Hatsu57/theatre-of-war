@@ -35,9 +35,23 @@ They run only when somebody with access to this repository presses the button, a
 | `figures_hats.py`, `figures_headgear.py`, `figures_helms.py` | Janissary headgear; hats and helmets from 1700; helmets, hoods, hats, collars and neckcloths before 1700. |
 | `figures_shoes.py`, `figures_plate.py` | Shoes, boots, gaiters, puttees and leg windings; plate armour. |
 | `figures_folds.py`, `folds_map.py` | The map of folds and seams all cloth shares (`cloth-folds.js`). |
+| `figures_faces.py` | Twelve faces from MakeHuman (`faces.js`); each soldier is a mix of two of those of his people. |
 | `figures_pack.py` | Everything at four levels of detail, checked against the body and packed for the website. |
 
 The mix of clothes and helmets in an army is a reconstruction in the manner of its time, not a count from a source.
+
+### The soldiers' gallery
+
+`tools/blender/characters` makes the pictures under **Soldiers of every age**.
+
+| Script | What it does |
+|---|---|
+| `list.py` | The soldiers: people, year and pose (`figures.json`). |
+| `bake.js`, `bake.cjs` | Takes each soldier out of the website, posed and dressed, as a 3D model with painted textures. `bake.py` does the same on a computer without Node. |
+| `render.py` | Lights and photographs them in Blender: skin that lets light through, real hairs, metal, woven cloth. `gpu=1` uses the graphics card. |
+| `parade.py` | Stands them in rows in an open Blender window, to walk round them. |
+
+Each man stands for a type of soldier; none is a portrait.
 
 ## Blender MCP on your own computer
 

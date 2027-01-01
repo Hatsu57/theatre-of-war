@@ -407,10 +407,36 @@ vec3 twCloth(vec3 rest, inout vec3 nrm) {
   twClear(p, N, a.xyz, b.xyz, a.w + m, b.w + m); twClear(p, N, b.xyz, g.xyz, b.w + m, g.w + m);
   return p;
 }
+#ifdef TW_FACES
+uniform sampler2D uFaces; uniform vec4 uFaceBox; uniform float uFaceH, uFaceSet[6]; // half the angle it covers, lowest and highest point, how many; rows to each
+float twFaceRand(float n) { return fract(sin(n * 127.1 + 1.7) * 43758.5453); }
+vec3 twFaceAt(float k, vec2 q) { float v = clamp(q.y * uFaceH, 0.5, uFaceH - 0.5); return texture2D(uFaces, vec2(q.x, (k * uFaceH + v) / (uFaceBox.w * uFaceH))).xyz * 0.0135; }
+/** Every man his own face: between two of the twelve, and up to a fifth beyond. */
+void twFace(inout vec3 p, inout vec3 n) {
+  if (p.y < uFaceBox.y || p.y > uFaceBox.z || p.z < 0.0 || !(abs(aMO.x - 14.0) < 0.5 || abs(aMO.x - 6.0) < 0.5 || abs(aMO.x - 7.0) < 0.5)) return;
+  float s = aMisc.y, r = twFaceRand(s * 211.0) * 6.0, a = uFaceSet[int(r)], b = uFaceSet[int(mod(r + 1.0 + 4.999 * twFaceRand(s * 307.0), 6.0))], w = -0.1 + 0.6 * twFaceRand(s * 419.0);
+  vec3 c = abs(aMO.x - 7.0) < 0.5 ? vec3(sign(p.x) * 0.01678, 0.93212, 0.0787) : p; // (an eye moves as one)
+  vec2 q = vec2(atan(c.x, c.z - 0.012) / uFaceBox.x * 0.5 + 0.5, (c.y - uFaceBox.y) / (uFaceBox.z - uFaceBox.y));
+  vec3 d = mix(twFaceAt(a, q), twFaceAt(b, q), w);
+  if (aMO.x > 13.5 || aMO.x < 6.5) { // the normal turns with the slope of the change
+    const float e = 0.0032; float l = max(length(p.xz - vec2(0.0, 0.012)), 0.02);
+    vec2 qx = vec2(e / l / uFaceBox.x * 0.5, 0.0), qy = vec2(0.0, e / (uFaceBox.z - uFaceBox.y));
+    vec3 dx = (mix(twFaceAt(a, q + qx), twFaceAt(b, q + qx), w) - d) / e, dy = (mix(twFaceAt(a, q + qy), twFaceAt(b, q + qy), w) - d) / e;
+    vec3 tx = vec3(p.z - 0.012, 0.0, -p.x) / l; n = normalize(n - tx * dot(dx, n) - vec3(0.0, 1.0, 0.0) * dot(dy, n));
+  }
+  p += d;
+  if (abs(aMO.x - 6.0) < 0.5 && abs(aMO.y - 2.0) < 0.5) { // the moustache: short or long, straight or drooping
+    float h = twFaceRand(s * 523.0), g = twFaceRand(s * 631.0), x = abs(p.x); p.x *= 0.74 + 0.36 * h; p.y += (g - 0.62) * 16.0 * x * x; p.z -= max(0.0, h - 0.5) * 3.0 * x * x;
+  }
+}
+#endif
 vec3 twSkin(vec3 pos, inout vec3 nrm) {
   vRest = pos; vMat = aMO.x;
   vInst = vec4(aMisc.y, aVar.w, aVar.z, aMisc.w);
   if (!twVisible(aMO.y)) { nrm = vec3(0.0, 1.0, 0.0); return vec3(0.0); }
+  #ifdef TW_FACES
+  twFace(pos, nrm);
+  #endif
   vec3 p;
   if (aSkin.w > 0.5) p = twCloth(pos, nrm);
   else {

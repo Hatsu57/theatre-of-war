@@ -189,6 +189,8 @@ vec3 twClothColour(vec3 c, int m, vec3 p) {
   float rub = clamp(tcRub * (0.35 + 0.85 * wear) * (0.55 + 0.8 * mid), 0.0, 1.0);
   c = mix(c, mix(vec3(lum), c, 0.55) * 0.82 + vec3(0.030, 0.025, 0.017), rub * 0.75);
   c *= 1.0 - 0.16 * wear * smoothstep(0.52, 0.75, big * 0.6 + mid * 0.4); // stains
+  float soil = smoothstep(0.46, 0.78, twN3(p * 13.0 + seed * 53.0) * 0.6 + big * 0.4); // earth and smoke of the campaign, in broad patches
+  c = mix(c, c * 0.62 + vec3(0.050, 0.040, 0.027), soil * (0.10 + 0.55 * wear));
   c *= mix(0.66, 1.11, smoothstep(0.10, 0.90, tcHollow));   // the bottom of a fold is dark, its ridge is not
   c *= 1.0 - 0.62 * tcEdge;
   #ifndef TW_LITE

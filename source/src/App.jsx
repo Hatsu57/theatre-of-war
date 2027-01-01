@@ -5,6 +5,7 @@ import GroundWorld from './components/ground/GroundWorld.jsx';
 import HUD from './components/HUD.jsx';
 import Timeline from './components/Timeline.jsx';
 import GraphicsPanel from './components/GraphicsPanel.jsx';
+import Soldiers from './components/Soldiers.jsx';
 import PerfOverlay from './components/PerfOverlay.jsx';
 import Filters from './components/Filters.jsx';
 import Dossier from './components/Dossier.jsx';
@@ -107,6 +108,7 @@ export default function App() {
         <TitleScreen />
         <PauseMenu />
         <GraphicsPanel />
+        <Soldiers />
         <PerfOverlay />
       </main>
     </ErrorBoundary>

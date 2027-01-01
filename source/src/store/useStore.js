@@ -102,6 +102,8 @@ export const useStore = create((set, get) => ({
   // Title / pause menu
   menuOpen: false,
   setMenuOpen: (menuOpen) => set({ menuOpen }),
+  soldiersOpen: null, // the soldiers' gallery: null, true (all of them) or one soldier's id
+  setSoldiersOpen: (soldiersOpen) => set({ soldiersOpen }),
   // The title screen shows once per visit; 'exited' is the farewell screen after Exit.
   titleOpen: true,
   setTitleOpen: (titleOpen) => set({ titleOpen }),

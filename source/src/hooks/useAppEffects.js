@@ -57,7 +57,7 @@ export function useKeyboard() {
       const st = useStore.getState();
       if (e.key === ' ' || e.code === 'Space') {
         if (tag === 'BUTTON' || tag === 'A') return; // Space activates the focused control instead
-        if (st.titleOpen || st.menuOpen || st.gfxOpen || st.creditsOpen) return;
+        if (st.titleOpen || st.menuOpen || st.gfxOpen || st.creditsOpen || st.soldiersOpen) return;
         e.preventDefault();
         if (st.replay) st.setReplayPlaying(!st.replay.playing);
         else {
@@ -78,6 +78,7 @@ export function useKeyboard() {
         st.setYear(Math.floor(st.year) + dir * (e.shiftKey ? 10 : 1));
         audio.scrubTick();
       } else if (e.key === 'Escape') {
+        if (st.soldiersOpen) return; // (its window closes itself)
         if (st.gfxOpen) st.setGfxOpen(false);
         else if (st.filtersOpen && st.isMobile) st.setFiltersOpen(false);
         else if (st.replay) exitTacticalReplay();
