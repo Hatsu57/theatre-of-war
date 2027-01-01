@@ -53,13 +53,13 @@ const steel = M.steel, UNITS = {
   imama: (c) => [['sarik', c.turban, M.cloth2, { tag: { hat: true } }], ['sarikcap', c.turban, M.cloth2, { tag: { hat: true } }]], // one length of cloth wound over the head, the Arab turban
   shawl: (c) => [['m_hood', c.turban, M.cloth2, { ...OVER }], ['m_wound', c.turban, M.cloth2]], // a head cloth hanging to the shoulders, held by a second one wound round it
   turban: (c) => [['sarik', c.turban, M.cloth2, { tag: { hat: true } }], ['sarikcap', RED, M.felt, { tag: { hat: true } }]],
-  turbanhelm: (c) => [['chichak', STEEL, steel, { tag: { hat: true } }], ['chichak', GILT, M.brass, { tag: { hat: true }, out: 0.0012, near: true, clip: (x, y) => y < 0.9385 || y > 0.9475 }], ['sarik', c.turban, M.cloth2, { tag: { hat: true } }], ['aventail', MAIL, M.mail, { tag: {} }]],
+  turbanhelm: (c) => [['chichak', STEEL, steel, { tag: { hat: true } }], ['chichak', GILT, M.brass, { tag: { hat: true }, out: 0.0012, near: true, clip: (x, y) => y < 0.9385 || y > 0.9475 }], ['sarik', c.turban, M.cloth2, { tag: { hat: true }, out: 0.0075 }], ['aventail', MAIL, M.mail, { tag: {} }]],
   collar: (c) => [['m_collar', c.collar, M.cloth2]],      // the quilted collar of the coat under the mail
   standard: () => [['m_collar', MAIL, M.mail]],           // a collar of mail, with plate
 };
 const SAME = { nasal: ['conic', 'nosebar'], furhat: ['furroll', 'furcrown'], wolf: ['conic', 'furroll'], open: ['basc', 'aven'], closed: ['basc', 'visor', 'aven'], helm: ['great', 'coif'], bare: [] };
 /** Close up: mail clear of the chin, and a turban's cap kept inside its folds at the rim. */
-const SEAT = { m_coif: { out: 0.0018 }, sarik: { ao: 0.25 }, kavuk: { ao: 0.25 }, sarikcap: { out: (y) => (y < 0.962 ? -0.0045 : 0) } };
+const SEAT = { m_coif: { out: 0.0018 }, sarikcap: { out: (y) => (y < 0.962 ? -0.0045 : 0) } };
 const COVERS = ['coif', 'aven', 'hood', 'shawl', 'nape', 'turbanhelm']; // what closes round the neck
 // What each hides of a beard: a = how far round from the middle of the face, h = height above the brow (body heights).
 // Each gives how far inside the covered part a point lies (above 0: covered).

@@ -194,7 +194,7 @@ export function realHead(b, spec, mail) {
   // the neck goes on inside the collar, drawn in a little there so that it cannot come through the cloth
   const under = (x, y, z) => 0.849 - 0.42 * z + Math.abs(x) * 0.3 - y;
   b.part('head', { tag: { skull: true, face: true }, col: WHITE3, mat: M.face, clip: (x, y, z) => under(x, y, z) > 0.022,
-    colFn: (x, y, z, c) => { const t = Math.max(0, Math.min(1, (under(x, y, z) + 0.004) / 0.013)), k = 1 - 0.8 * t * t * (3 - 2 * t); return [c[0] * k, c[1] * k, c[2] * k]; }, // (in the shade of the collar)
+    colFn: (x, y, z, c) => { const t = Math.max(0, Math.min(1, (under(x, y, z) + 0.004) / 0.013)), k = (1 - 0.8 * t * t * (3 - 2 * t)) * (spec.shut ? 0.05 : 1); return [c[0] * k, c[1] * k, c[2] * k]; }, // (in the shade of the collar; behind a closed visor it is dark)
     move: ([x, y, z]) => { const t = Math.max(0, Math.min(1, (under(x, y, z) - 0.005) / 0.012)), u = mail ? Math.max(0, Math.min(1, (under(x, y, z) - 0.012) / 0.01)) : 0, k = 1 - 0.09 * t * t * (3 - 2 * t) - 0.17 * u * u * (3 - 2 * u); return [x * k, y, 0.005 + (z - 0.005) * k]; } }); // (mail lies closer than a coat)
   if (b.lod < 2) for (const [x, y, z, r] of figureData().eyes) {
     // dark pupil and iris facing forward, white around: how much is white and how much iris (its colour is the man's own, soldiers.js)
@@ -234,7 +234,7 @@ export function realHat(b, spec) {
     }
   } else if (kind === 'sarik' || kind === 'kavuk' || kind === 'turban') {
     const n = kind === 'kavuk' ? 'kavuk' : 'sarik';
-    b.part(n, { tag: hat, col: headCol, mat: M.cloth2, ao: b.lod ? 1 : 0.25 }); b.part(n + 'cap', { tag: hat, col: red, mat: M.felt, ...(b.lod === 0 ? { out: (y) => (y < 0.962 ? -0.0042 : 0) } : {}) }); // (its rim stays inside the folds)
+    b.part(n, { tag: hat, col: headCol, mat: M.cloth2 }); b.part(n + 'cap', { tag: hat, col: red, mat: M.felt, ...(b.lod === 0 ? { out: (y) => (y < 0.962 ? -0.0042 : 0) } : {}) }); // (its rim stays inside the folds)
   } else {
     // turban helmet: gilt band under the flutes, mail curtain; the Mamluks and Persians wound a cloth round a plainer bowl
     const n = kind === 'migfer' ? 'migfer' : 'chichak', c = kind === 'migfer' ? headCol : col('#8d9196');

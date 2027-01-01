@@ -54,7 +54,7 @@ function atlas(size, N, pad) {
 export async function bake(f, N) {
   const r = window.R || (window.R = new THREE.WebGLRenderer({ antialias: false })); r.autoClear = false; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace;
   await loadFiguresFor(f.year);
-  const kit = kitFor(f.nation, f.year, f.alt || 0, f.names || ''), spec = dressed(f, kit); COAT = f.coat ?? null; if (f.cloth) spec.tack = { cloth: col(f.cloth), caparison: null, roll: f.roll ? col(f.roll) : null };
+  const kit = kitFor(f.nation, f.year, f.alt || 0, f.names || ''), spec = dressed(f, kit); COAT = f.coat ?? null; spec.shut = f.shut; if (f.cloth) spec.tack = { cloth: col(f.cloth), caparison: null, roll: f.roll ? col(f.roll) : null };
   const set = new SO.SoldierSet(spec, 1, { capHi: 1, capMid: 1, skin: SO.skinFor(f.nation), north: SO.northFor(f.nation) });
   let q = 7 + Math.round((f.seed || 0.3) * 1000) * 13; const rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; rnd(); rnd();
   const tr = SO.figureTraits(rnd, spec); if (f.seed != null) tr.seed = f.seed; if (f.wear != null) tr.wear = f.wear; if (f.style != null) tr.style = f.style; tr.mask = (tr.mask | (f.mask || 0)) & ~(f.hide || 0);
