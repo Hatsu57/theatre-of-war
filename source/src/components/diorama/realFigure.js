@@ -234,7 +234,7 @@ export function realHat(b, spec) {
     }
   } else if (kind === 'sarik' || kind === 'kavuk' || kind === 'turban') {
     const n = kind === 'kavuk' ? 'kavuk' : 'sarik';
-    b.part(n, { tag: hat, col: headCol, mat: M.cloth2 }); b.part(n + 'cap', { tag: hat, col: red, mat: M.felt });
+    b.part(n, { tag: hat, col: headCol, mat: M.cloth2, ao: b.lod ? 1 : 0.25 }); b.part(n + 'cap', { tag: hat, col: red, mat: M.felt, ...(b.lod === 0 ? { out: (y) => (y < 0.962 ? -0.0042 : 0) } : {}) }); // (its rim stays inside the folds)
   } else {
     // turban helmet: gilt band under the flutes, mail curtain; the Mamluks and Persians wound a cloth round a plainer bowl
     const n = kind === 'migfer' ? 'migfer' : 'chichak', c = kind === 'migfer' ? headCol : col('#8d9196');

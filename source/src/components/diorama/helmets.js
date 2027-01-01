@@ -58,6 +58,8 @@ const steel = M.steel, UNITS = {
   standard: () => [['m_collar', MAIL, M.mail]],           // a collar of mail, with plate
 };
 const SAME = { nasal: ['conic', 'nosebar'], furhat: ['furroll', 'furcrown'], wolf: ['conic', 'furroll'], open: ['basc', 'aven'], closed: ['basc', 'visor', 'aven'], helm: ['great', 'coif'], bare: [] };
+/** Close up: mail clear of the chin, and a turban's cap kept inside its folds at the rim. */
+const SEAT = { m_coif: { out: 0.0018 }, sarik: { ao: 0.25 }, kavuk: { ao: 0.25 }, sarikcap: { out: (y) => (y < 0.962 ? -0.0045 : 0) } };
 const COVERS = ['coif', 'aven', 'hood', 'shawl', 'nape', 'turbanhelm']; // what closes round the neck
 // What each hides of a beard: a = how far round from the middle of the face, h = height above the brow (body heights).
 // Each gives how far inside the covered part a point lies (above 0: covered).
@@ -207,6 +209,6 @@ export function beardsOf(men) {
 export function oldHat(b, spec) {
   if (!spec.men) return false;
   const low = spec.year >= 1655 ? ([x, y, z]) => [x, y > 0.966 ? 0.966 + (y - 0.966) * 0.7 : y, z] : null; // crowns came down after the middle of the century
-  for (const [k, opt] of Object.entries(spec.men.opt)) for (const [name, c, mat, { near = false, ...o } = {}] of UNITS[k](spec.men.colours)) if (!near || b.lod < 2) b.part(name, { tag: { worn: true }, col: c, mat, opt, move: name === 'm_cock' ? low : null, ...o });
+  for (const [k, opt] of Object.entries(spec.men.opt)) for (const [name, c, mat, { near = false, ...o } = {}] of UNITS[k](spec.men.colours)) if (!near || b.lod < 2) b.part(name, { tag: { worn: true }, col: c, mat, opt, move: name === 'm_cock' ? low : null, ...(b.lod === 0 ? SEAT[name] : null), ...o });
   return true;
 }

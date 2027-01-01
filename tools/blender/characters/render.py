@@ -8,7 +8,14 @@ from mathutils import Vector
 
 def load(d):
     f = json.load(open(os.path.join(d, 'figure.json'))); g = lambda k, t: np.fromfile(os.path.join(d, k + '.bin'), t)
-    f.update(pos=g('pos', '<f4').reshape(-1, 3), nor=g('nor', '<f4').reshape(-1, 3), rest=g('rest', '<f4').reshape(-1, 3), uv=g('uv', '<f4').reshape(-1, 2), mat=g('mat', 'u1'), opt=g('opt', 'u1'), dir=d); f['uv'][:, 1] = 1 - f['uv'][:, 1]; return f  # (a picture's first row is its top)
+    f.update(pos=g('pos', '<f4').reshape(-1, 3), nor=g('nor', '<f4').reshape(-1, 3), rest=g('rest', '<f4').reshape(-1, 3), uv=g('uv', '<f4').reshape(-1, 2), mat=g('mat', 'u1'), opt=g('opt', 'u1'), dir=d); f['uv'][:, 1] = 1 - f['uv'][:, 1]; lining(f); return f  # (a picture's first row is its top)
+def lining(f):  # the inner side of a turban lies half a millimetre under the outer one, too close for a path tracer: it goes 5 mm deeper, the rim stays
+    R = f['rest'].reshape(-1, 3, 3); c = R.mean(1); hat = (f['mat'] == 9) & (c[:, 1] > 0.925)
+    if not hat.any(): return
+    n = np.cross(R[:, 1] - R[:, 0], R[:, 2] - R[:, 0]); inward = hat & (n[:, 0] * c[:, 0] + n[:, 2] * (c[:, 2] - 0.02) < 0)
+    _, key = np.unique(np.round(f['rest'] * 2e4).astype(np.int64), axis=0, return_inverse=True); key = key.reshape(-1)
+    outer = np.zeros(key.max() + 1, bool); outer[key[np.repeat(hat & ~inward, 3)]] = True
+    move = np.repeat(inward, 3) & ~outer[key]; f['pos'] = f['pos'].copy(); f['pos'][move] += f['nor'][move] * 0.003
 H = 1.75
 turn = lambda v: np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)   # the website's up is y, Blender's z
 
