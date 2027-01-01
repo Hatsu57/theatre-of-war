@@ -515,13 +515,18 @@ export function soldierMaterial({ faces = null, mounted = false, skin = SKIN_EU,
         // photographed hide, recoloured to this horse's coat; the bay-chestnut original shows for chestnuts
         vec3 ht = texture2D(uHideMap, vTex.xy).rgb;
         float hl = dot(ht, vec3(0.4, 0.4, 0.2));
-        float white = smoothstep(0.32, 0.6, ht.b) * step(0.5, fract(vInst.x * 7.0));
-        diffuseColor.rgb = mix(vCoatC * clamp(hl / 0.16, 0.25, 1.9), ht, white * 0.8) * vColor;
+        // (the photographed horse had a pale croup and dark feet; here the body is one colour, a blaze may run down the face,
+        //  and white socks, on some legs of some horses, reach down to the hoof)
+        float marked = step(0.5, fract(vInst.x * 7.0)), low = 1.0 - smoothstep(0.30, 0.42, vRest.y), leg = fract(vInst.x * 31.0 + step(0.0, vRest.x) * 0.37 + step(0.0, vRest.z) * 0.61);
+        float sock = marked * step(0.3, leg) * (1.0 - smoothstep(0.0, 0.010, vRest.y - 0.118 - 0.035 * leg - 0.016 * (twN3(vRest * 70.0) - 0.5) - 0.010 * (twN3(vRest * vec3(260.0, 30.0, 260.0)) - 0.5)));
+        float white = max(sock, smoothstep(0.32, 0.6, ht.b) * marked * smoothstep(0.50, 0.60, vRest.z) * smoothstep(0.72, 0.80, vRest.y));
+        float tone = hl / 0.16; tone = mix(tone < 1.0 ? tone : 1.0 + 0.42 * (1.0 - exp(-(tone - 1.0) * 1.1)), 1.0, 0.35 * low);
+        diffuseColor.rgb = mix(vCoatC * clamp(tone, 0.25, 1.5), mix(ht, vec3(0.56, 0.51, 0.45) * (0.82 + 0.28 * twN3(vRest * vec3(190.0, 26.0, 190.0))), sock), white * 0.9) * vColor;
         // black points: lower legs and muzzle of the bays
         float pts = smoothstep(0.42, 0.24, vRest.y) * step(vCoatC.r, 0.35) * (1.0 - white);
         diffuseColor.rgb *= 1.0 - 0.88 * pts;
         // horn of the hooves, and the bare dark skin of the muzzle
-        float horn = 1.0 - smoothstep(0.040, 0.050, vRest.y + 0.006 * sin(vRest.x * 90.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.045, 0.036) * (0.8 + 0.5 * twN3(vRest * vec3(160.0, 12.0, 160.0))), horn);
+        float horn = 1.0 - smoothstep(0.046, 0.054, vRest.y + 0.006 * sin(vRest.x * 90.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.045, 0.036) * (0.8 + 0.5 * twN3(vRest * vec3(160.0, 12.0, 160.0))), horn);
         diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(0.775, 0.84, vRest.z + 0.25 * (0.95 - vRest.y));
       }
       else if (twM == 1) diffuseColor.rgb = vSkinC * vColor;

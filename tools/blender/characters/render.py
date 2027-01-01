@@ -231,7 +231,11 @@ def main(args):
         if not os.path.exists(os.path.join(src, i, 'figure.json')): continue
         for c in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.lights, bpy.data.cameras, bpy.data.worlds, bpy.data.hair_curves):
             for x in list(c): c.remove(x)
-        t = time.time(); s, cam = studio(gpu, samples); f = load(os.path.join(src, i)); figure(f); rig = [o for o in bpy.data.objects if o.type == 'LIGHT']; home = {o.name: o.matrix_world.copy() for o in rig}
+        t = time.time(); s, cam = studio(gpu, samples); f = load(os.path.join(src, i)); figure(f)
+        if f.get('kind') == 'cav':  # the back lights stand farther off, or they burn out the horse's croup
+            for n, at, k in (('rim left', (-3.8, 4.4, 4.0), 0.6), ('rim right', (4.2, 4.0, 3.8), 2.0)): o = bpy.data.objects[n]; o.location = at; o.data.size *= 1.6; o.data.size_y *= 1.6; o.data.energy *= k
+            bpy.context.view_layer.update()
+        rig = [o for o in bpy.data.objects if o.type == 'LIGHT']; home = {o.name: o.matrix_world.copy() for o in rig}
         bpy.context.view_layer.update(); home = {o.name: o.matrix_world.copy() for o in rig}
         for view in views:
             s.render.resolution_y = high if view == 'full' else int(high * 0.74); s.render.resolution_x = int(high * (0.86 if view == 'full' and f.get('kind') == 'cav' else 0.6667)); s.render.resolution_percentage = 100
