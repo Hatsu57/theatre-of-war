@@ -96,7 +96,7 @@ export async function bake(f, N) {
     maps[name] = b64(new Uint8Array(await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer())); inst.material.dispose();
   }
   const uvf = new Float32Array(uv.length); for (let i = 0; i < uv.length; i++) uvf[i] = uv[i] / N;
-  const hair = window.HAIR = []; const bind = o.material.userData.uniforms;
+  const hair = window.HAIR = []; const bind = o.material.userData.uniforms; if (f.dress && bind.uTailor) bind.uTailor.value.z = 0; // (no mended clothes on an officer)
   t0.dispose(); t1.dispose(); set.dispose?.();
   return { n: keep.length, texel, N, seed: tr.seed, mesh: { pos: b64(pos), nor: b64(nor), rest: b64(rs), uv: b64(uvf), mat: b64(mat), opt: b64(opt) }, maps };
 }
