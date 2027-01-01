@@ -4,8 +4,11 @@
 import * as THREE from 'three';
 import { kitFor } from '@site/components/diorama/kits.js';
 import * as SO from '@site/components/diorama/soldiers.js';
+import { dressed } from '@site/components/diorama/officers.js';
 import { loadFiguresFor } from '@site/components/diorama/figureParts.js';
 
+import { col } from '@site/components/diorama/soldierBody.js';
+let COAT = null; // the horse's coat: 0.1 bay, 0.5 dark bay, 0.7 chestnut, 0.85 black, 0.95 grey
 const QUAD = new THREE.PlaneGeometry(2, 2), CAM = new THREE.Camera();
 const b64 = (buf) => { const u = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
 
@@ -27,7 +30,7 @@ function readPose(r, obj, geo, mat, n) {
 }
 function patched(mat, more, key) {
   const m = mat.clone(); m.side = THREE.DoubleSide; m.toneMapped = false; m.defines = { ...mat.defines };
-  m.onBeforeCompile = (sh, r) => { mat.onBeforeCompile(sh, r); more(sh); }; m.customProgramCacheKey = () => mat.customProgramCacheKey() + key; return m;
+  m.onBeforeCompile = (sh, r) => { mat.onBeforeCompile(sh, r); if (COAT != null) sh.vertexShader = sh.vertexShader.replace('h4 = twHash(s * 53.0)', `h4 = ${COAT.toFixed(3)}`); more(sh); }; m.customProgramCacheKey = () => mat.customProgramCacheKey() + key + COAT; return m;
 }
 function draw(r, o, target) { const s = new THREE.Scene(); s.add(o); r.setRenderTarget(target); r.setClearColor(0, 0); r.clear(); r.render(s, CAM); r.setRenderTarget(null); }
 
@@ -51,7 +54,7 @@ function atlas(size, N, pad) {
 export async function bake(f, N) {
   const r = window.R || (window.R = new THREE.WebGLRenderer({ antialias: false })); r.autoClear = false; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace;
   await loadFiguresFor(f.year);
-  const kit = kitFor(f.nation, f.year, f.alt || 0, f.names || ''), spec = SO.figureSpec(kit, f.year, f.kind || 'inf', f.nation, {});
+  const kit = kitFor(f.nation, f.year, f.alt || 0, f.names || ''), spec = dressed(f, kit); COAT = f.coat ?? null; if (f.cloth) spec.tack = { cloth: col(f.cloth), caparison: null, roll: f.roll ? col(f.roll) : null };
   const set = new SO.SoldierSet(spec, 1, { capHi: 1, capMid: 1, skin: SO.skinFor(f.nation), north: SO.northFor(f.nation) });
   let q = 7 + Math.round((f.seed || 0.3) * 1000) * 13; const rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; rnd(); rnd();
   const tr = SO.figureTraits(rnd, spec); if (f.seed != null) tr.seed = f.seed; if (f.wear != null) tr.wear = f.wear; if (f.style != null) tr.style = f.style; tr.mask = (tr.mask | (f.mask || 0)) & ~(f.hide || 0);

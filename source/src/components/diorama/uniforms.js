@@ -131,10 +131,10 @@ export function uniformBody(b, body, spec) {
   if (u.lapel) b.part({ long: 'lapellong', away: 'lapelaway', plastron: 'plastron' }[u.lapel], { tag: ON, col: u.lapelCol || coat, mat: M.cloth2 });
   if (u.cuff) b.part(u.cuff === 'boot' ? 'cuffboot' : 'cuffround', { col: u.cuffCol, mat: M.cloth2 });
   if (u.straps && b.lod < 2) b.part('straps', { tag: ON, col: u.straps, mat: M.cloth2 });
-  if (u.collar === 'fall') { b.part('fallcollar', { col: u.collarCol, mat: M.cloth2 }); if (b.lod < 2) b.part('collar', { col: shade(u.collarCol, 0.72), mat: M.cloth2, out: -0.0022, clip: (x, y, z) => y > 0.8715 - 0.38 * z || y < 0.848 - 0.42 * z }); } // (its hooked stand, seen between the points)
+  if (u.collar === 'fall') { b.part('fallcollar', { col: u.collarCol, mat: M.cloth2 }); if (b.lod < 2) b.part('collar', { col: u.shirt || shade(u.collarCol, 0.72), mat: M.cloth2, out: -0.0022, clip: (x, y, z) => y > 0.8715 - 0.38 * z || y < 0.848 - 0.42 * z }); } // (its hooked stand, seen between the points)
   else if (u.cravat && haveCravat()) b.part('m_cravat', { tag: { fix: true }, col: u.cravat, mat: M.cloth2 }); // (the neckcloth with its hanging ends)
   else if (u.collar === 'stock' && haveStock()) b.part('m_stock', { tag: { fix: true }, col: u.collarCol, mat: M.cloth2 }); // (the pleated stock, its lower edge inside the coat)
-  else b.part('collar', { col: u.collarCol, mat: M.cloth2, out: u.collar === 'stock' ? -0.0015 : 0 });
+  else b.part('collar', { col: u.collarCol, mat: M.cloth2, out: u.collar === 'stock' ? -0.0015 : b.lod ? 0 : 0.0011 });
   // ---- its skirts ----
   let covered = 0.55; const thick = skirt === 'tunic' ? 0.016 : 0.012; // leg-wear above this height lies under a skirt and is drawn close to the leg
   const CL = { cloth: 1 }, TAIL = { cloth: 2, tails: true }, TURN = { cloth: 2.6, tails: true }; // (each layer stops a little farther off the leg)

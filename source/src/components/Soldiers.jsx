@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, Modal } from './Overlays.jsx';
 import { useStore } from '../store/useStore.js';
 import { ERAS, ERA_BY_ID } from '../data/eras.js';
-import { SOLDIERS, SOLDIER_BY_ID, PEOPLES, portrait, fullPicture, soldiersOf } from '../data/soldiers.js';
+import { SOLDIERS, SOLDIER_BY_ID, PEOPLES, TYPES, portrait, fullPicture, soldiersOf, othersOf } from '../data/soldiers.js';
 
 const when = (y) => (y < 1700 ? `about ${y}` : `${y}`);
 
@@ -29,7 +29,7 @@ function One({ s, list, show }) {
   return (
     <div className="grid gap-5 sm:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-black">
-        <img key={s.id + face} src={face ? portrait(s) : fullPicture(s)} alt={`${s.name}, ${when(s.year)}`} className={`mx-auto max-h-[68vh] w-full ${face ? 'aspect-[9/10] object-contain' : 'aspect-[2/3] object-contain'}`} />
+        <img key={s.id + face} src={face ? portrait(s) : fullPicture(s)} alt={`${s.name}, ${when(s.year)}`} className={`mx-auto max-h-[68vh] w-full ${face ? 'aspect-[9/10] object-contain' : s.type === 'horse' ? 'aspect-[43/50] object-contain' : 'aspect-[2/3] object-contain'}`} />
         <button className="icon-btn absolute left-2 top-1/2 -translate-y-1/2" onClick={() => step(-1)} aria-label="Previous soldier"><Icon name="prev" size={18} /></button>
         <button className="icon-btn absolute right-2 top-1/2 -translate-y-1/2" onClick={() => step(1)} aria-label="Next soldier"><Icon name="next" size={18} /></button>
       </div>
@@ -50,16 +50,20 @@ function One({ s, list, show }) {
 
 export default function Soldiers() {
   const open = useStore((s) => s.soldiersOpen), setOpen = useStore((s) => s.setSoldiersOpen);
-  const [era, setEra] = useState(null), [people, setPeople] = useState(''), top = useRef(null);
-  const list = useMemo(() => SOLDIERS.filter((s) => (!era || s.era === era) && (!people || s.people === people)), [era, people]);
+  const [era, setEra] = useState(null), [people, setPeople] = useState(''), [type, setType] = useState(null), top = useRef(null);
+  const list = useMemo(() => SOLDIERS.filter((s) => (!era || s.era === era) && (!people || s.people === people) && (!type || s.type === type)), [era, people, type]);
   const s = typeof open === 'string' ? SOLDIER_BY_ID[open] : null;
   const eras = ERAS.filter((e) => SOLDIERS.some((x) => x.era === e.id));
   useEffect(() => { if (top.current?.parentElement) top.current.parentElement.scrollTop = 0; }, [open]);
   return (
-    <Modal open={Boolean(open)} onClose={() => setOpen(s && !useStore.getState().selectedId ? true : null)} title="Soldiers of every age" subtitle={s ? null : `${SOLDIERS.length} soldiers from 120 AD to 1944, by era and people`} z="z-[72]" className="max-w-5xl">
+    <Modal open={Boolean(open)} onClose={() => setOpen(s && !useStore.getState().selectedId ? true : null)} title="Soldiers of every age" subtitle={s ? null : `${SOLDIERS.length} soldiers, horsemen and officers from 120 AD to 1944`} z="z-[72]" className="max-w-5xl">
       <div ref={top} className="hidden" />
       {s ? <One s={s} list={list.some((x) => x.id === s.id) ? list : SOLDIERS} show={setOpen} /> : (
         <>
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <button className={`chip ${!type ? '!border-gold/70 !text-gold-soft' : ''}`} onClick={() => setType(null)} aria-pressed={!type}>Everyone</button>
+            {TYPES.map(([k, name]) => <button key={k} className={`chip gap-1.5 ${type === k ? '!border-gold/70 !text-gold-soft' : ''}`} aria-pressed={type === k} onClick={() => setType(type === k ? null : k)}>{name}<span className="text-slate-500">{SOLDIERS.filter((x) => x.type === k).length}</span></button>)}
+          </div>
           <div className="mb-4 flex flex-wrap items-center gap-1.5">
             <button className={`chip ${!era ? '!border-gold/70 !text-gold-soft' : ''}`} onClick={() => setEra(null)} aria-pressed={!era}>All eras</button>
             {eras.map((e) => <button key={e.id} className={`chip gap-1.5 ${era === e.id ? '!border-gold/70 !text-gold-soft' : ''}`} aria-pressed={era === e.id} onClick={() => setEra(era === e.id ? null : e.id)}><i className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: e.color }} />{e.short}</button>)}
@@ -68,7 +72,7 @@ export default function Soldiers() {
             </select>
           </div>
           {list.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{list.map((x) => <Card key={x.id} s={x} onClick={() => setOpen(x.id)} />)}</div>
-            : <p className="py-10 text-center text-sm text-slate-400">No soldier of this people in this era. <button className="text-gold-soft underline" onClick={() => { setEra(null); setPeople(''); }}>Show all</button></p>}
+            : <p className="py-10 text-center text-sm text-slate-400">Nobody of this kind in this era. <button className="text-gold-soft underline" onClick={() => { setEra(null); setPeople(''); setType(null); }}>Show all</button></p>}
         </>
       )}
     </Modal>
@@ -77,13 +81,14 @@ export default function Soldiers() {
 
 /** In a battle's dossier: a soldier like those of each side. */
 export function SoldiersOfBattle({ b }) {
-  const setOpen = useStore((s) => s.setSoldiersOpen), pair = useMemo(() => (b.type === 'naval' ? [] : soldiersOf(b)), [b]), men = pair.filter((s, i) => s && pair.indexOf(s) === i);
-  if (!men.length) return null;
+  const setOpen = useStore((s) => s.setSoldiersOpen), pair = useMemo(() => (b.type === 'naval' ? [] : soldiersOf(b)), [b]), men = pair.filter((s, i) => s && pair.indexOf(s) === i), others = useMemo(() => (b.type === 'naval' ? [] : othersOf(b)), [b]);
+  if (!men.length && !others.length) return null;
   return (
     <>
-      <div className="grid grid-cols-2 gap-2.5">{men.map((s) => <Card key={s.id} s={s} small onClick={() => setOpen(s.id)} />)}</div>
+      {men.length > 0 && <div className="grid grid-cols-2 gap-2.5">{men.map((s) => <Card key={s.id} s={s} small onClick={() => setOpen(s.id)} />)}</div>}
+      {others.length > 0 && <div className={`grid grid-cols-2 gap-2.5 ${men.length ? 'mt-2.5' : ''}`}>{others.map((s) => <Card key={s.id} s={s} small onClick={() => setOpen(s.id)} />)}</div>}
       <button className="mt-2.5 text-[12px] text-gold-soft hover:underline" onClick={() => setOpen(true)}>See soldiers of every age</button>
     </>
   );
 }
-export const hasSoldiers = (b) => b.type !== 'naval' && soldiersOf(b).some(Boolean);
+export const hasSoldiers = (b) => b.type !== 'naval' && (soldiersOf(b).some(Boolean) || othersOf(b).length > 0);

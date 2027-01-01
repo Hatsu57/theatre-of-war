@@ -181,6 +181,8 @@ function plainSpec(kit0, year, kind, nation, { horseArcher = false, field = {} }
   return { body, head, styles, shield, extras, kit, year, kind, nation, mounted };
 }
 
+/** From when a people rode with stirrups: brought by the Avars in the sixth century, taken up from east to west; rounded. */
+const STIRRUPS = { steppe: 560, hungary: 560, byzantine: 590, persian: 9999, arab: 690, rome: 9999 };
 const rigs = new WeakMap();
 /** The figure's physics (collision shapes, cloth, gear), measured once from its most detailed mesh. */
 export function figureRig(spec) {
@@ -209,13 +211,15 @@ function dress(spec, lod) {
   if (real) useMeasuredBody();
   const seg = [18, 11, 5, 4][lod];
   b.tag = { horse: true };
-  if (spec.mounted) (real ? realHorse : addHorse)(b, { cloth: spec.kit.surcoat || spec.kit.cuffs || C('#7a1f2a'), caparison: spec.year >= 1150 && spec.year < 1450 && spec.kit.surcoat ? spec.kit.surcoat : null });
+  if (spec.mounted) (real ? realHorse : addHorse)(b, { cloth: spec.kit.surcoat || spec.kit.cuffs || C('#7a1f2a'), caparison: spec.year >= 1150 && spec.year < 1450 && spec.kit.surcoat ? spec.kit.surcoat : null, stirrups: spec.year >= (STIRRUPS[spec.nation] ?? 700), year: spec.year, ...spec.tack });
   b.tag = null;
   const body = { ...spec.body };
   if (spec.mounted) { body.skirt = body.skirt ? { ...body.skirt, hem: Math.max(body.skirt.hem, 0.47) } : null; body.tails = null; }
   if (real) { realBody(b, body, spec); realHead(b, spec, Boolean(body.plateLimbs) || ['mail', 'plate'].includes(spec.head?.armour)); realArmour(b, spec); }
   else { addBody(b, body); addHead(b, {}); addArmour(b, spec.head, seg); }
+  b.vamplate = spec.year >= 1350 && spec.year < 1650 && !['ottoman', 'arab', 'steppe', 'egypt'].includes(spec.nation); // the steel cone that guards the hand on a knight's lance
   for (const [k, a, c2] of spec.extras) {
+    if (typeof k === 'function') { k(b, spec); continue; } // (officers.js)
     if (lod > 1 && !['surcoat', 'crossBelts', 'knapsack', 'melee', 'bandolier'].includes(k)) continue;
     if (k === 'surcoat' && real) continue;
     if (k === 'surcoat') {
@@ -242,7 +246,8 @@ function dress(spec, lod) {
   else h0real = b.parts.length;
   for (let i = h0real || h0; i < b.parts.length; i++) b.parts[i].applyMatrix4(seat);
   for (const st of spec.styles) {
-    if (st.weapon === 'bowL' || st.weapon === 'hornbowL') addWeapon(b, st.weapon.slice(0, -1), { year: spec.year, opt: st.opt || 0, side: 'L', noDraw: true });
+    if (typeof st.weapon === 'function') st.weapon(b, spec);
+    else if (st.weapon === 'bowL' || st.weapon === 'hornbowL') addWeapon(b, st.weapon.slice(0, -1), { year: spec.year, opt: st.opt || 0, side: 'L', noDraw: true });
     else addWeapon(b, st.weapon, { year: spec.year, opt: st.opt || 0, side: st.weapon === 'bow' || st.weapon === 'hornbow' ? 'L' : 'R' });
   }
   addShield(b, spec.shield);
@@ -513,8 +518,11 @@ export function soldierMaterial({ faces = null, mounted = false, skin = SKIN_EU,
         float white = smoothstep(0.32, 0.6, ht.b) * step(0.5, fract(vInst.x * 7.0));
         diffuseColor.rgb = mix(vCoatC * clamp(hl / 0.16, 0.25, 1.9), ht, white * 0.8) * vColor;
         // black points: lower legs and muzzle of the bays
-        float pts = smoothstep(0.42, 0.24, vRest.y) * step(vCoatC.r, 0.35);
-        diffuseColor.rgb *= 1.0 - 0.75 * pts;
+        float pts = smoothstep(0.42, 0.24, vRest.y) * step(vCoatC.r, 0.35) * (1.0 - white);
+        diffuseColor.rgb *= 1.0 - 0.88 * pts;
+        // horn of the hooves, and the bare dark skin of the muzzle
+        float horn = 1.0 - smoothstep(0.040, 0.050, vRest.y + 0.006 * sin(vRest.x * 90.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.045, 0.036) * (0.8 + 0.5 * twN3(vRest * vec3(160.0, 12.0, 160.0))), horn);
+        diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(0.775, 0.84, vRest.z + 0.25 * (0.95 - vRest.y));
       }
       else if (twM == 1) diffuseColor.rgb = vSkinC * vColor;
       else if (twM == 7 && vColor.b < 0.002) diffuseColor.rgb = (vec3(0.008) + vColor.r * vec3(0.60, 0.55, 0.50) + vColor.g * vMot.rgb) * (1.0 - 0.5 * smoothstep(-0.0005, 0.0050, vRest.y - 0.9321)); // (the upper lid's shadow)
@@ -522,7 +530,7 @@ export function soldierMaterial({ faces = null, mounted = false, skin = SKIN_EU,
       else if (twM == 23) { twPat = twFur(vRest, length(twDx) + length(twDy)); diffuseColor.rgb = mix(diffuseColor.rgb, vMot.rgb, vMot.a) * mix(vec3(0.36, 0.35, 0.34), vec3(1.50, 1.45, 1.36), twPat * twPat * (3.0 - 2.0 * twPat)); }
       else if (twM == 22) diffuseColor.rgb = twShield(vColor, twWear, floor(vInst.x * 997.0 + 0.5) * 0.37, twSw, twMetal);
       else if (twM == 8) diffuseColor.rgb = vCoatC * vColor;
-      else if (twM == 12) diffuseColor.rgb = (vCoatC.r > 0.4 && vCoatC.b > 0.4 ? vCoatC * 0.85 : vec3(0.04, 0.035, 0.03)) * vColor;
+      else if (twM == 12) diffuseColor.rgb = (vCoatC.r > 0.4 && abs(vRest.z) > 0.2 ? vCoatC * (vCoatC.b > 0.4 ? 0.85 : 0.5) : vec3(0.04, 0.035, 0.03)) * vColor;
       else if (twM == 0 || twM == 19) diffuseColor.rgb = mix(diffuseColor.rgb, vMot.rgb, vMot.a) * vTintC;
       else if (twM == 20) diffuseColor.rgb = mix(diffuseColor.rgb, vMot.rgb, vMot.a) * mix(vec3(1.0), vTintC, 0.5);
       else if (twM == 9 || twM == 11) diffuseColor.rgb = mix(diffuseColor.rgb, vMot.rgb, vMot.a) * mix(vec3(1.0), vTintC, 0.5);

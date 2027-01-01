@@ -512,7 +512,7 @@ export function addWeapon(b, kind, { year = 1500, opt = 0, side = 'R', noDraw = 
     }
     case 'lance':
       add(shaft(-0.62, 1.6, 0.011, lo ? 4 : 7, 0.007), col('#8a6a3c'), M.wood);
-      add(new THREE.ConeGeometry(0.03, 0.06, 8).rotateX(-Math.PI / 2).translate(0, 0, 0.06), IRON, M.iron);
+      if (b.vamplate) add(new THREE.ConeGeometry(0.03, 0.06, 8).rotateX(-Math.PI / 2).translate(0, 0, 0.06), IRON, M.iron);
       add(leafBlade(1.6, 0.09, 0.014, 0.004), STEEL, M.steel);
       break;
     case 'sabre':

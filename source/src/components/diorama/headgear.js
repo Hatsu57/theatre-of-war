@@ -131,8 +131,8 @@ export function regularHat(b, spec) {
       else { put('pick', C('#1a1513'), M.leather); put('pickl', PEAK, M.leather); put('picks', BRASS, M.brass); badge('pickp'); cockade(spot(SIT.pick, 1.42, 0.0052, 0.009), new THREE.Vector3(1, 0, 0.15), 0.0072); }
       break;
     case 'casque': {
-      const cl = o.covered ? C('#7d7458') : BRASS, m = o.covered ? M.cloth2 : M.brass;
-      put('casque', cl, m); put('casqueb', o.covered ? cl : C('#3a2718'), o.covered ? M.cloth2 : M.mane); put('casquec', cl, m); put('casquem', HAIR, M.mane); break;
+      const cl = o.covered ? C('#7d7458') : BRASS, m = o.covered ? M.cloth2 : M.brass, bowl = o.bowl || cl;
+      put('casque', bowl, o.bowl ? M.steel : m); if (o.plume) stand('plume', spot(SIT.helmet, 1.45, 0.008, 0.03), o.plume, { rz: -0.06 }); put('casqueb', o.covered ? cl : C('#3a2718'), o.covered ? M.cloth2 : M.mane); put('casquec', cl, m); put('casquem', HAIR, M.mane); break;
     }
     case 'bearskin': put('bearskin', HAIR, M.mane); stand('plume', spot(SIT.bear, 1.45, 0.017, 0.05), WHITE, { rz: -0.06 }); break;
     case 'feather': { // ostrich feathers over a knitted band diced in red, white and green
@@ -141,7 +141,7 @@ export function regularHat(b, spec) {
     }
     case 'kepi': put('kepi', c, M.cloth2); put('kepib', o.band || c, M.cloth2); if (b.lod < 2) put('kepip', o.pipe || c, M.cloth2); put('kepil', PEAK, M.leather); break;
     case 'sdcap': put('sdcap', c, M.cloth2); put('sdcapb', shade(c, 0.94), M.cloth2); put('capl', shade(c, 0.86), M.cloth2); badge('capp'); break;
-    case 'furazhka': put('furazhka', c, M.cloth2); put('furazhkab', o.band || shade(c, 0.94), M.cloth2); if (o.peaked) { put('capl', shade(c, 0.6), M.leather); badge('capp', C('#a8762f'), M.cloth2); } break;
+    case 'furazhka': put('furazhka', c, M.cloth2, o.wide ? { move: ([x, y, z]) => { const t = Math.max(0, Math.min(1, (y - 0.982) / 0.034)), k = 1 + 0.21 * Math.min(1, t * 1.25) - (t > 0.9 ? 0.03 : 0); return [x * k, t ? 0.982 + t * (0.021 + 0.10 * (z - 0.02)) : y, 0.025 + (z - 0.025) * k]; } } : {}); put('furazhkab', o.band || shade(c, 0.94), M.cloth2); if (o.peaked) { put('capl', shade(c, 0.6), M.leather); badge('capp', C('#a8762f'), M.cloth2); } break;
     case 'feldkappe':
       put('feldkappe', c, M.cloth2); put('feldkappef', shade(c, 0.96), M.cloth2); put('feldkappel', PEAK, M.leather);
       if (!lo) { for (const h of [0.012, 0.022]) solid(new THREE.SphereGeometry(0.0026, 7, 5).scale(1, 1, 0.6).translate(...spot(SIT.cap, 0, 0.0064, h).toArray()), C('#8f8a6a'), M.brass); cockade(spot(SIT.cap, 0, 0.0036, 0.046), F, 0.0062, [BRASS]); }

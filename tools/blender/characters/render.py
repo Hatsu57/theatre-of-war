@@ -25,7 +25,7 @@ class Nodes:
     def math(s, op, a, b=0.0, clamp=False): return s('ShaderNodeMath', {0: a, 1: b}, operation=op, use_clamp=clamp).outputs[0]
     def mix(s, t, a, b): n = s('ShaderNodeMix', data_type='RGBA'); [s.t.links.new(v, n.inputs[i]) if isinstance(v, bpy.types.NodeSocket) else setattr(n.inputs[i], 'default_value', v) for i, v in ((0, t), (6, a), (7, b))]; return n.outputs[2]
 
-CLOTH = {0, 9, 18, 19, 20, 21}; STEEL = {2, 10, 16, 17}; HAIR = {6, 12, 23}
+CLOTH = {0, 9, 18, 19, 20, 21}; STEEL = {2, 10, 16, 17}; HAIR = {6, 12, 23}; HORSE = 15
 def material(name, kind, img):
     m = bpy.data.materials.new(name); m.use_nodes = True; N = Nodes(m.node_tree)
     tex = {k: N('ShaderNodeTexImage', image=v, interpolation='Linear').outputs[0] for k, v in img.items()}
@@ -46,11 +46,19 @@ def material(name, kind, img):
         nrm = N('ShaderNodeBump', {'Strength': 0.5, 'Distance': 0.0009, 'Height': N.math('ADD', N.math('MULTIPLY', tw, 0.28), fuzz), 'Normal': nrm}).outputs[0]
         nrm = N('ShaderNodeBump', {'Strength': 0.55, 'Distance': 0.009, 'Height': crease, 'Normal': nrm}).outputs[0]
         col = N('ShaderNodeHueSaturation', {'Value': N.math('ADD', 0.80, N.math('MULTIPLY', fuzz, 0.40)), 'Color': col}).outputs[0]
+    elif kind == 'hide':  # a short coat of hair lying back along the body, over skin and veins
+        sleek = N('ShaderNodeVectorMath', {0: rest, 1: (900.0, 420.0, 130.0)}, operation='MULTIPLY').outputs[0]; coat = N('ShaderNodeTexNoise', {'Vector': sleek, 'Scale': 1.0, 'Detail': 4.0, 'Roughness': 0.7, 'Distortion': 0.4}).outputs[0]
+        flesh = N('ShaderNodeTexNoise', {'Vector': rest, 'Scale': 17.0, 'Detail': 3.0, 'Roughness': 0.5}).outputs[0]
+        nrm = N('ShaderNodeBump', {'Strength': 0.35, 'Distance': 0.014, 'Height': flesh, 'Normal': nrm}).outputs[0]; nrm = N('ShaderNodeBump', {'Strength': 0.42, 'Distance': 0.0016, 'Height': coat, 'Normal': nrm}).outputs[0]
+        col = N('ShaderNodeHueSaturation', {'Value': N.math('ADD', 0.62, N.math('ADD', N.math('MULTIPLY', coat, 0.5), N.math('MULTIPLY', flesh, 0.28))), 'Color': col}).outputs[0]
+    elif kind == 'mail':  # dark between the rings
+        col = N('ShaderNodeHueSaturation', {'Value': N.math('ADD', 0.55, N.math('MULTIPLY', N('ShaderNodeTexNoise', {'Vector': rest, 'Scale': 60.0, 'Detail': 4.0}).outputs[0], 0.7)), 'Color': col}).outputs[0]
     elif kind in ('leather', 'other'):
         nrm = N('ShaderNodeBump', {'Strength': 0.35, 'Distance': 0.0012, 'Height': N('ShaderNodeTexNoise', {'Vector': rest, 'Scale': 190.0, 'Detail': 6.0, 'Roughness': 0.65}).outputs[0], 'Normal': nrm}).outputs[0]
     hsv = lambda s, v: N('ShaderNodeHueSaturation', {'Saturation': s, 'Value': v, 'Color': col}).outputs[0]
     if kind == 'skin':
         P = {'Base Color': hsv(0.96, 0.82), 'Roughness': N.math('SUBTRACT', 0.56, N.math('MULTIPLY', extra, 0.22)), 'Subsurface Weight': 0.22, 'Subsurface Radius': (1.0, 0.32, 0.16), 'Subsurface Scale': 0.007, 'Specular IOR Level': 0.45, 'Coat Weight': 0.06, 'Coat Roughness': 0.28}
+    elif kind == 'hide': P = {'Base Color': N('ShaderNodeGamma', {'Color': hsv(1.05, 0.82), 'Gamma': 1.15}).outputs[0], 'Roughness': N.math('ADD', 0.44, N.math('MULTIPLY', coat, 0.22)), 'Specular IOR Level': 0.30, 'Sheen Weight': 0.04, 'Sheen Roughness': 0.35}
     elif kind == 'eye': P = {'Base Color': hsv(1.0, 0.8), 'Roughness': 0.06, 'Coat Weight': 1.0, 'Coat Roughness': 0.015}
     elif kind == 'steel':
         P = {'Base Color': hsv(0.9, 1.15), 'Metallic': 1.0, 'Roughness': N.math('ADD', N.math('MULTIPLY', rough, 0.72), 0.02)}
@@ -66,7 +74,7 @@ def material(name, kind, img):
     else: P = {'Base Color': hsv(1.05, 0.72), 'Metallic': metal, 'Roughness': rough}
     b = N('ShaderNodeBsdfPrincipled', {**P, 'Normal': nrm})
     N('ShaderNodeOutputMaterial', {0: b.outputs[0]}); return m
-def kind_of(m): return 'skin' if m in (1, 14) else 'eye' if m == 7 else 'steel' if m in STEEL else 'brass' if m == 13 else 'mail' if m == 3 else 'silk' if m == 19 else 'cloth' if m in CLOTH else 'hair' if m in HAIR else 'leather' if m == 4 else 'other'
+def kind_of(m): return 'skin' if m in (1, 14) else 'eye' if m == 7 else 'steel' if m in STEEL else 'brass' if m == 13 else 'mail' if m == 3 else 'silk' if m == 19 else 'cloth' if m in CLOTH else 'hair' if m in HAIR else 'leather' if m == 4 else 'hide' if m == HORSE else 'other'
 
 def figure(f):
     # the beard as modelled lies under its hairs; the moustache is hair alone
@@ -86,13 +94,31 @@ def figure(f):
     names = sorted(set(kinds))
     for k in names: me.materials.append(material(f['id'] + ' ' + k, k, img))
     me.polygons.foreach_set('material_index', np.array([names.index(k) for k in kinds], 'i4')); a = me.attributes.new('rest', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', f['rest'].ravel()); me.update(); me.polygons.foreach_set('use_smooth', np.ones(n, bool))
+    horse = smooth(f, me, kinds.index('hide') if 'hide' in kinds else None, names, v, uv, kinds)
     nn = turn(f['nor']); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); me.normals_split_custom_set(nn.tolist())
-    o = bpy.data.objects.new(f['id'], me); bpy.context.collection.objects.link(o); whole = f['all']; nh = turn(whole['nor']); return [o] + hairs({**f, **whole}, turn(whole['pos']) * H, nh / np.maximum(np.linalg.norm(nh, axis=1, keepdims=True), 1e-9))
+    o = bpy.data.objects.new(f['id'], me); bpy.context.collection.objects.link(o); whole = f['all']; nh = turn(whole['nor']); return [o] + horse + hairs({**f, **whole}, turn(whole['pos']) * H, nh / np.maximum(np.linalg.norm(nh, axis=1, keepdims=True), 1e-9))
+
+def smooth(f, me, has, names, v, uv, kinds):
+    """The horse is welded together again and rounded off; its triangles in the figure's own mesh are folded away."""
+    if has is None: return []
+    k = np.flatnonzero(f['mat'] == HORSE); V = v.reshape(-1, 3, 3)[k].reshape(-1, 3); R = f['rest'].reshape(-1, 3, 3)[k].reshape(-1, 3); U = f['uv'].reshape(-1, 3, 2)[k].reshape(-1, 2)
+    key, first, inv = np.unique(np.round(np.c_[V], 5), axis=0, return_index=True, return_inverse=True); F = inv.reshape(-1, 3); ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F = F[ok]; U = U.reshape(-1, 3, 2)[ok]; n = len(F)
+    h = bpy.data.meshes.new(f['id'] + ' horse'); h.vertices.add(len(first)); h.vertices.foreach_set('co', V[first].ravel()); h.loops.add(n * 3); h.loops.foreach_set('vertex_index', F.ravel()); h.polygons.add(n); h.polygons.foreach_set('loop_start', np.arange(n) * 3); h.polygons.foreach_set('loop_total', np.full(n, 3))
+    w = h.uv_layers.new(name='atlas'); w.data.foreach_set('uv', U.ravel()); a = h.attributes.new('rest', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', R[first].ravel()); h.update(); h.polygons.foreach_set('use_smooth', np.ones(n, bool)); h.materials.append(me.materials[names.index('hide')])
+    o = bpy.data.objects.new(f['id'] + ' horse', h); bpy.context.collection.objects.link(o)
+    lift = o.modifiers.new('round', 'SUBSURF'); lift.levels = lift.render_levels = 2; lift.uv_smooth = 'NONE'; lift.boundary_smooth = 'PRESERVE_CORNERS'; fill = o.modifiers.new('fill', 'DISPLACE'); fill.strength = 0.0025; fill.mid_level = 0.0  # (rounding takes a little off everywhere)
+    co = v.copy().reshape(-1, 3, 3); co[k] = co[k][:, :1]
+    eye = np.flatnonzero((f['mat'] == 7) & (f['rest'].reshape(-1, 3, 3)[:, :, 2].mean(1) > 0.3))
+    for s in (1, -1):  # (the lids have grown by as much)
+        e = eye[f['rest'].reshape(-1, 3, 3)[eye][:, :, 0].mean(1) * s > 0]
+        if len(e): c = co[e].reshape(-1, 3).mean(0); co[e] = c + (co[e] - c) * 1.10
+    me.vertices.foreach_set('co', co.ravel()); me.update(); return [o]
 
 THIN = 1.0   # part of the hairs drawn (a crowd needs fewer; they are then thicker)
 def hairs(f, v, nn):
     """Single hairs on head, beard, moustache and fur, combed as the shader combs them."""
     sel = np.flatnonzero(np.isin(f['mat'], (6, 23))); out = []
+    out += mane(f, v, nn)
     if not len(sel): return out
     im = bpy.data.images.load(os.path.join(f['dir'], 'colour.png'), check_existing=True); W = im.size[0]; px = np.empty(W * W * 4, 'f4'); im.pixels.foreach_get(px); px = px.reshape(W, W, 4)
     rng = np.random.default_rng(5); T = v.reshape(-1, 3, 3); R = turn(f['rest']).reshape(-1, 3, 3); NN = nn.reshape(-1, 3, 3)
@@ -120,8 +146,28 @@ def hairs(f, v, nn):
         c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92) if im.colorspace_settings.name != 'sRGB' or im.is_float is False else c
         base = np.median(c, 0); c = (c * 0.5 + base * 0.5) * rng.uniform(0.18, 0.46, (count, 1)) * np.array([1.22, 1.0, 0.78]); at = cu.attributes.new('tone', 'FLOAT_COLOR', 'CURVE'); at.data.foreach_set('color', np.c_[c, np.ones(count)].ravel().astype('f4'))
         m = bpy.data.materials.new('hairs'); m.use_nodes = True; N = Nodes(m.node_tree); tone = N('ShaderNodeAttribute', attribute_name='tone').outputs[0]
-        h = N('ShaderNodeBsdfHairPrincipled', {'Color': tone, 'Roughness': 0.42, 'Radial Roughness': 0.5, 'Random Roughness': 0.2, 'IOR': 1.28}, parametrization='COLOR'); N('ShaderNodeOutputMaterial', {0: h.outputs[0]})
+        h = N('ShaderNodeBsdfPrincipled', {'Base Color': tone, 'Roughness': 0.50, 'Specular IOR Level': 0.18}); N('ShaderNodeOutputMaterial', {0: h.outputs[0]})
         cu.materials.append(m); o = bpy.data.objects.new(f['id'] + (' fur' if fur else ' hair'), cu); bpy.context.collection.objects.link(o); out.append(o)
+    return out
+
+def mane(f, v, nn):
+    """The horse's mane and tail, and the horsehair on helmets: long hairs along the modelled locks."""
+    sel = np.flatnonzero(f['mat'] == 12); out = []
+    if not len(sel): return out
+    rng = np.random.default_rng(9); T = v.reshape(-1, 3, 3); R = turn(f['rest']).reshape(-1, 3, 3); NN = nn.reshape(-1, 3, 3); mid = R[sel].mean(1)
+    im = bpy.data.images.load(os.path.join(f['dir'], 'colour.png'), check_existing=True); W = im.size[0]; px = np.empty(W * W * 4, 'f4'); im.pixels.foreach_get(px); px = px.reshape(W, W, 4)
+    for part, s, long, dense in (('mane', sel[mid[:, 1] < -0.2], 0.17, 200000), ('tail', sel[mid[:, 1] > 0.3], 0.30, 170000), ('horsehair', sel[(mid[:, 1] >= -0.2) & (mid[:, 1] <= 0.3)], 0.032, 900000)):
+        if not len(s): continue
+        a = np.linalg.norm(np.cross(T[s, 1] - T[s, 0], T[s, 2] - T[s, 0]), axis=1) / 2; count = int(min(60000, a.sum() * dense) * THIN); t = s[rng.choice(len(s), count, p=a / a.sum())]
+        b = rng.random((count, 2)); b = np.where((b.sum(1) > 1)[:, None], 1 - b, b); w = np.stack([1 - b.sum(1), b[:, 0], b[:, 1]], 1); p, n = np.einsum('ij,ijk->ik', w, T[t]), np.einsum('ij,ijk->ik', w, NN[t]); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
+        g = np.tile([0, 0, -1.0], (count, 1)); g[:, :2] += rng.normal(0, 0.10, (count, 2)); d = g - n * np.einsum('ij,ij->i', g, n)[:, None] * 0.9; d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
+        L = long * rng.uniform(0.45, 1.15, count); K = 8; q = np.linspace(0, 1, K)[None, :, None]; wave = rng.normal(0, 0.010 if part != 'horsehair' else 0.0015, (count, 1, 3)); wave[:, :, 2] = 0; ph = rng.uniform(0, 1.2, (count, 1, 1))
+        D = d[:, None] * (1 - q * 0.6) + np.array([0, 0, -1.0]) * q * 0.6; P = p[:, None] + np.cumsum(np.concatenate([0 * D[:, :1], D[:, 1:]], 1), 1) / (K - 1) * L[:, None, None] + n[:, None] * (0.05 * L[:, None, None] * np.sin(q * 2.6)) + wave * np.sin(q * 4.0 + ph) * q
+        cu = bpy.data.hair_curves.new(part); cu.add_curves([K] * count); cu.points.foreach_set('position', P.ravel().astype('f4')); rad = 0.00021 / math.sqrt(THIN) * (1 - 0.7 * np.broadcast_to(q[:, :, 0], (count, K)) ** 2); cu.points.foreach_set('radius', rad.ravel().astype('f4'))
+        uv = np.einsum('ij,ijk->ik', w, f['uv'].reshape(-1, 3, 2)[t]); c = px[np.clip((uv[:, 1] * W).astype(int), 0, W - 1), np.clip((uv[:, 0] * W).astype(int), 0, W - 1), :3]; c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+        c = (c * 0.4 + np.median(c, 0) * 0.6) * rng.uniform(0.4, 1.1, (count, 1)) * np.array([1.12, 1.0, 0.86]); at = cu.attributes.new('tone', 'FLOAT_COLOR', 'CURVE'); at.data.foreach_set('color', np.c_[c, np.ones(count)].ravel().astype('f4'))
+        m = bpy.data.materials.new(part); m.use_nodes = True; N = Nodes(m.node_tree); tone = N('ShaderNodeAttribute', attribute_name='tone').outputs[0]; h = N('ShaderNodeBsdfPrincipled', {'Base Color': tone, 'Roughness': 0.52, 'Specular IOR Level': 0.16}); N('ShaderNodeOutputMaterial', {0: h.outputs[0]})
+        cu.materials.append(m); o = bpy.data.objects.new(f['id'] + ' ' + part, cu); bpy.context.collection.objects.link(o); out.append(o)
     return out
 
 def studio(gpu, samples):
@@ -170,7 +216,10 @@ def frame(f, cam, view, aspect):
     if view == 'bust':
         head = v[(mat == 14) & (rest[:, 1] > 0.86)]; c = (head.min(0) + head.max(0)) / 2; at = Vector((c[0], c[1], c[2] - 0.085 + f.get('lift', 0))); tall, lens, up = 0.66, 105, 0.02
     else:
-        body = v[~np.isin(mat, (5,)) | (rest[:, 1] < 1.0)]; lo, hi = body[:, 2].min(), min(body[:, 2].max(), 2.06); at = Vector((0, 0, (lo + hi) / 2 + 0.01)); tall, lens, up = (hi - lo) * 1.13, 70, 0.10
+        body = v[~np.isin(mat, (5,)) | (rest[:, 1] < 1.0)]; lo, hi = body[:, 2].min(), min(body[:, 2].max(), f.get('top', 2.06)); at = Vector((0, 0, (lo + hi) / 2 + 0.01)); tall, lens, up = (hi - lo) * 1.13, 70, 0.10
+        if f.get('kind') == 'cav':  # horse and rider: as wide as they stand seen from there; lance and plume may leave the picture
+            solid = v[(mat != 5) & (v[:, 2] < f.get('top', 3.0))]; side = solid @ np.array((math.cos(az), math.sin(az), 0)); lo, hi = solid[:, 2].min(), solid[:, 2].max(); l, r = np.percentile(side, (0.2, 99.8)); m = (l + r) / 2
+            tall, lens, up = max((hi - lo) * 1.13, (r - l) * 1.10 / aspect), 85, 0.07; at = Vector((math.cos(az) * m, math.sin(az) * m, (lo + hi) / 2 - 0.02))
     cam.data.sensor_fit = 'VERTICAL'; cam.data.sensor_height = 24; cam.data.lens = lens; dist = tall / 2 / (12 / lens)
     d = Vector((math.sin(az), -math.cos(az), up)).normalized(); cam.location = at + d * dist; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.dof.use_dof = view == 'bust'; cam.data.dof.focus_distance = dist - 0.08; cam.data.dof.aperture_fstop = 5.6
     return az
@@ -185,8 +234,8 @@ def main(args):
         t = time.time(); s, cam = studio(gpu, samples); f = load(os.path.join(src, i)); figure(f); rig = [o for o in bpy.data.objects if o.type == 'LIGHT']; home = {o.name: o.matrix_world.copy() for o in rig}
         bpy.context.view_layer.update(); home = {o.name: o.matrix_world.copy() for o in rig}
         for view in views:
-            s.render.resolution_y = high if view == 'full' else int(high * 0.74); s.render.resolution_x = int(high * 0.6667) if view == 'full' else int(high * 0.6667); s.render.resolution_percentage = 100
-            az = frame(f, cam, view, 0); from mathutils import Matrix
+            s.render.resolution_y = high if view == 'full' else int(high * 0.74); s.render.resolution_x = int(high * (0.86 if view == 'full' and f.get('kind') == 'cav' else 0.6667)); s.render.resolution_percentage = 100
+            az = frame(f, cam, view, s.render.resolution_x / s.render.resolution_y); from mathutils import Matrix
             for o in rig: o.matrix_world = Matrix.Rotation(az, 4, 'Z') @ home[o.name]
             s.render.image_settings.file_format = 'PNG'; s.render.filepath = os.path.join(out, f'{i}-{view}.png'); bpy.ops.render.render(write_still=True)
         print('DONE', i, round(time.time() - t, 1), 's', flush=True)

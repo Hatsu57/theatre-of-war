@@ -203,7 +203,8 @@ export function realHead(b, spec, mail) {
       return a < 0.185 ? [0, 0, 0] : a < 0.42 ? [0, 1, 0] : a < 0.47 ? [0, 0.5, 0] : [1, 0, 0];
     } });
   }
-  b.part('hair', { tag: { skull: true }, col: WHITE3, mat: M.hair });
+  const wound = ['sarik', 'kavuk', 'turban'].includes(spec.head?.head); // (cropped short under a turban)
+  b.part('hair', { tag: { skull: true }, col: WHITE3, mat: M.hair, ...(wound && b.lod === 0 ? { out: (y) => (y > 0.935 ? -0.0045 : 0) } : {}) });
   const f = spec.men ? beardsOf(spec.men) : { full: true, face: true, clip: null };
   if (f.full) b.part('beard', { col: WHITE3, mat: M.hair, opt: 1 });
   if (f.clip) b.part('beard', { col: WHITE3, mat: M.hair, opt: TRIMMED, clip: f.clip, move: f.flat, out: 0.0016 }); // what mail and cheek plates leave of it
@@ -291,16 +292,21 @@ function horseParts(b, tack) {
   if (!tack.caparison) b.part('breaststrap', { col: shade(leather, 0.7), mat: M.leather, out: 0.005 }); // (under the cloth)
   b.part('bridle', { col: shade(leather, 0.55), mat: M.leather, out: 0.004 });
   if (lo) return;
-  const { back, bit } = figureData();
+  const { back } = figureData(), bit = [0.050, 0.880, 0.738]; // (the corner of the mouth)
   // rolled pommel and cantle, stirrups
   for (const [z, h, y] of [[0.075, 0.05, back[2]], [-0.16, 0.07, back[0]]]) b.add(new THREE.TorusGeometry(0.075, 0.017, 6, 16, Math.PI).scale(1, (h + 0.03) / 0.075, 1).translate(0, y - 0.03, z), { bone: B.horse, col: leather, mat: M.leather });
   // reins: from the bit to the rider's left hand
   for (const s of [1, -1]) {
-    const a = new THREE.Vector3(s * 0.03, bit[1], bit[2]), c = new THREE.Vector3(0.05, 1.07, 0.2);
+    const a = new THREE.Vector3(s * bit[0], bit[1], bit[2] - 0.010), c = new THREE.Vector3(0.05, 1.07, 0.2);
     const pts = Array.from({ length: 9 }, (_, i) => a.clone().lerp(c, i / 8).add(new THREE.Vector3(s * 0.05 * Math.sin((i / 8) * Math.PI), -0.05 * Math.sin((i / 8) * Math.PI), 0)));
     b.add(sweep(pts, pts.map(() => 0.0032), 4), { col: shade(leather, 0.5), mat: M.leather, skin: (v) => { const t = Math.max(0, Math.min(1, (a.z - v.z) / (a.z - c.z))); return t < 0.5 ? [B.hhead, B.horse, t] : [B.horse, B.hhead, 1 - t]; } });
   }
-  for (const s of [1, -1]) {
+  for (const s of [1, -1]) { // the rings of the bit, and the strap that holds them
+    b.add(new THREE.TorusGeometry(0.0115, 0.0026, 6, 16).rotateY(Math.PI / 2 - s * 0.15).translate(s * bit[0], bit[1], bit[2]), { bone: B.hhead, col: col('#8d939a'), mat: M.steel });
+    b.add(sweep([new THREE.Vector3(s * bit[0], bit[1] + 0.010, bit[2] - 0.004), new THREE.Vector3(s * 0.0505, 0.908, 0.722), new THREE.Vector3(s * 0.050, 0.928, 0.706)], [0.0046, 0.0046, 0.0046], 4, { flat: 0.4 }), { bone: B.hhead, col: shade(leather, 0.55), mat: M.leather });
+  }
+  if (tack.year >= 1700) { b.add(new THREE.CapsuleGeometry(0.036, 0.25, 6, 14).rotateZ(Math.PI / 2).translate(0, back[0] + 0.055, -0.215), { bone: B.horse, col: tack.roll || cloth, mat: M.cloth }); for (const x of [0.07, -0.07]) b.add(new THREE.TorusGeometry(0.0372, 0.003, 5, 18).rotateY(Math.PI / 2).translate(x, back[0] + 0.055, -0.215), { bone: B.horse, col: shade(leather, 0.6), mat: M.leather }); } // the cloak rolled behind the saddle
+  if (tack.stirrups !== false) for (const s of [1, -1]) {
     b.add(new THREE.BoxGeometry(0.004, 0.26, 0.018).rotateZ(s * 0.12).translate(s * 0.217, 0.735, 0.03), { bone: B.horse, col: shade(leather, 0.7), mat: M.leather });
     b.add(new THREE.TorusGeometry(0.03, 0.005, 5, 12).scale(1.15, 1, 1).translate(s * 0.232, 0.585, 0.03), { bone: B.horse, col: col('#8d939a'), mat: M.steel });
   }
