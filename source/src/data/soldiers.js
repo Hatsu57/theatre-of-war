@@ -88,6 +88,6 @@ export function soldiersOf(b) {
   if (NONE.has(b.id)) return [null, null];
   return ['sideA', 'sideB'].map((side) => {
     const names = b.belligerents?.[side], nation = nationOf(names), said = (names || []).join(' ').toLowerCase();
-    return SOLDIERS.filter((s) => { const [from, to, who] = FITS[s.id]; return s.nation === nation && b.year >= from && b.year <= to && (!who || who.test(said)); }).sort((p, q) => Math.abs(p.year - b.year) - Math.abs(q.year - b.year))[0] || null;
+    return SOLDIERS.filter((s) => { const [from, to, who] = FITS[s.id]; return (s.nation === nation || (s.id === 'saxon' && nation === 'britain')) && b.year >= from && b.year <= to && (!who || who.test(said)); }).sort((p, q) => Math.abs(p.year - b.year) - Math.abs(q.year - b.year))[0] || null;
   });
 }

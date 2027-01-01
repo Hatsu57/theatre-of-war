@@ -89,6 +89,7 @@ def figure(f):
     nn = turn(f['nor']); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); me.normals_split_custom_set(nn.tolist())
     o = bpy.data.objects.new(f['id'], me); bpy.context.collection.objects.link(o); whole = f['all']; nh = turn(whole['nor']); return [o] + hairs({**f, **whole}, turn(whole['pos']) * H, nh / np.maximum(np.linalg.norm(nh, axis=1, keepdims=True), 1e-9))
 
+THIN = 1.0   # part of the hairs drawn (a crowd needs fewer; they are then thicker)
 def hairs(f, v, nn):
     """Single hairs on head, beard, moustache and fur, combed as the shader combs them."""
     sel = np.flatnonzero(np.isin(f['mat'], (6, 23))); out = []
@@ -99,7 +100,7 @@ def hairs(f, v, nn):
     for fur in (False, True):
         s = sel[(f['mat'][sel] == 23) == fur]
         if not len(s): continue
-        a = area[(f['mat'][sel] == 23) == fur]; count = int(min(90000, (a * np.where(f['opt'][s] == 2, 4.0, 1.0)).sum() * (700000 if fur else 1100000))); a = a * np.where(f['opt'][s] == 2, 4.0, 1.0)
+        a = area[(f['mat'][sel] == 23) == fur]; count = int(min(90000, (a * np.where(f['opt'][s] == 2, 4.0, 1.0)).sum() * (700000 if fur else 1100000)) * THIN); a = a * np.where(f['opt'][s] == 2, 4.0, 1.0)
         t = s[rng.choice(len(s), count, p=a / a.sum())]; b = rng.random((count, 2)); b = np.where((b.sum(1) > 1)[:, None], 1 - b, b); w = np.stack([1 - b.sum(1), b[:, 0], b[:, 1]], 1)
         mixed = lambda A: np.einsum('ij,ijk->ik', w, A[t])
         p, r, n = mixed(T), mixed(R), mixed(NN); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
@@ -114,7 +115,7 @@ def hairs(f, v, nn):
         lift = np.where(lip, 0.16, np.where(beard, 0.15, 0.06)) if not fur else 0.55; K = 5; q = np.linspace(0, 1, K)[None, :, None]; curl = rng.normal(0, 0.0011, (count, 1, 3))
         P = p[:, None] - n[:, None] * 0.0012 + d[:, None] * (q * L[:, None, None]) + n[:, None] * ((q - 0.75 * q ** 2) * 2 * (L * lift)[:, None, None]) + curl * np.sin(q * 5.0); P[:, :, 2] -= (q[:, :, 0] ** 2) * (L * (0.12 if not fur else 0.3))[:, None]
         cu = bpy.data.hair_curves.new('hairs'); cu.add_curves([K] * count); cu.points.foreach_set('position', P.ravel().astype('f4'))
-        rad = (0.00008 if not fur else 0.00010) * (1 - 0.75 * np.broadcast_to(q[:, :, 0], (count, K)) ** 2); cu.points.foreach_set('radius', rad.ravel().astype('f4'))
+        rad = (0.00008 if not fur else 0.00010) / math.sqrt(THIN) * (1 - 0.75 * np.broadcast_to(q[:, :, 0], (count, K)) ** 2); cu.points.foreach_set('radius', rad.ravel().astype('f4'))
         uv = np.einsum('ij,ijk->ik', w, f['uv'].reshape(-1, 3, 2)[t]); c = px[np.clip((uv[:, 1] * W).astype(int), 0, W - 1), np.clip((uv[:, 0] * W).astype(int), 0, W - 1), :3]
         c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92) if im.colorspace_settings.name != 'sRGB' or im.is_float is False else c
         base = np.median(c, 0); c = (c * 0.5 + base * 0.5) * rng.uniform(0.18, 0.46, (count, 1)) * np.array([1.22, 1.0, 0.78]); at = cu.attributes.new('tone', 'FLOAT_COLOR', 'CURVE'); at.data.foreach_set('color', np.c_[c, np.ones(count)].ravel().astype('f4'))
@@ -175,7 +176,7 @@ def frame(f, cam, view, aspect):
     return az
 
 def main(args):
-    src, out = args[:2]; kv = dict(a.split('=', 1) for a in args[2:] if '=' in a); ids = [a for a in args[2:] if '=' not in a] or sorted(os.listdir(src)); os.makedirs(out, exist_ok=True)
+    src, out = map(os.path.abspath, args[:2]); kv = dict(a.split('=', 1) for a in args[2:] if '=' in a); ids = [a for a in args[2:] if '=' not in a] or sorted(os.listdir(src)); os.makedirs(out, exist_ok=True)
     high, samples, gpu, views = int(kv.get('height', 1350)), int(kv.get('samples', 64)), kv.get('gpu') == '1', kv.get('views', 'full,bust').split(',')
     for i in ids:
         if not os.path.exists(os.path.join(src, i, 'figure.json')): continue
